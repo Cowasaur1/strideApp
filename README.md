@@ -1,130 +1,37 @@
-# STRIDE
+# STRIDE + iFit Session Switcher
 
-**Replace the iFit software on a NordicTrack treadmill. Keep the belt, lose the subscription.**
+Keep iFit on your NordicTrack and choose STRIDE when you want it. This fork pairs **STRIDE 0.8.2-manual.1** with **Session Switcher 1.11**. After setup, you can switch on the console without a PC.
 
-**Please note**: This is a hobby project by one person and Claude Code, please don't get upset at that. Claude Code is enabling me to be able to do something I've dreamed of doing for a few years but didn't have the ability. Now I'm able to walk/run on my own physical hardware that I bought without it having someone else's subscription software on it. If you don't like that 90% of this was coded with AI tools like Claude Code - then this isn't the project for you. If you want to fork this, put your fingerprints all over it ... please do, I'd welcome that!
+**[Install both apps and set up the switcher](docs/SWITCHER.md)** · [Signed APKs](https://github.com/Cowasaur1/strideApp/releases/latest) · [Safety](SAFETY.md) · [Build from source](docs/SWITCHER.md#build-from-source)
 
-> ### 🍴 This is a fork
->
-> Forked from [keranm/strideApp](https://github.com/keranm/strideApp), (https://github.com/1h8fulkat/strideApp), (https://github.com/gregaiello/strideApp) and
-> adapted for Android 7.0 and 7.1.2, WebView 83. Also for a screen resolution of 1920x1080. What is different here:
->
->   See for a full list: [changes.md](changes.md)
->   I have incorporated gregaiello's custom workout sessions where you can build,
->   save and run custom intervals that change both the speed and incline automatically
->   for you.
->   Thes are the changes 1h8fulkat added to keranm's original app:
->   
-> * **`minSdk` 24 instead of 28**, because this console runs Android 7.0, and
->   `HomeAlias` enabled so STRIDE is the launcher.
-> * **STOP is now COOL DOWN.** It eases the belt to the cool-down pace and
->   runs the configured cool-down down to zero, then ends the walk; END on
->   that screen finishes early. Cool-down speed is its own setting.
-> * **Imperial units everywhere**, in all five interfaces, the summaries, the
->   settings and the coach — not just the one that already had them.
-> * **A stop that actually stops.** On this board the belt would slow and keep
->   running: the write carrying `KPH 0` also carried a mode change the board
->   refused, and the whole frame went with it. Belt-stop writes now travel
->   alone. Then it happened again in a worse way — the board *accepted* a
->   `Pause`, reported itself paused, and ran on at 4.3 km/h for two minutes
->   through six hundred commands. So the console now rotates `Pause`, `Idle`
->   and a speed rather than repeating one command the board has already
->   ignored, falls back to the board's own minimum speed once it has refused
->   zero for five seconds, and — the part that actually matters — **puts a
->   full-screen alarm on the interface** telling you to use the red button.
->   A board that lies about its own motor cannot be argued out of it; the
->   person on the belt is the only reliable actuator, and until now the
->   console was arguing in a log file nobody was reading. See
->   [SAFETY.md](SAFETY.md).
-> * **A route map.** A walk imported from a GPX file can be drawn on
->   OpenStreetMap while you walk it, with a dot moving along the route and the
->   recorded ground running along the bottom of the screen with a line showing
->   how far through you are. Settings → My routes chooses between that and the
->   path-ahead view this console has always drawn; the elevation strip is there
->   either way. The console fetches and caches its own tiles, so a route walked
->   twice only costs the network once. See [docs/ROUTE_MAP.md](docs/ROUTE_MAP.md).
-> * **A route is warmed up to, and every guided walk is cooled down from.**
->   Picking a route off My routes starts the same warm-up a manual walk gets —
->   same length, same pace, SKIP when you are ready — and the route itself
->   starts from zero metres when that ends, so it is walked in full. Reaching
->   the end of a route *or* of a template now eases down through the same
->   cool-down COOL DOWN gives, instead of dropping from working pace to a stop
->   with the summary already up; a guided walk therefore runs `cooldown_min`
->   past the duration on the selector. Templates still skip the warm-up, since
->   they open with a settle segment of their own, where a route opens on
->   whatever the trailhead happens to be.
-> * **A pause during the warm-up goes back to the warm-up.** STOP used to end
->   it, and RESUME dropped you into the workout with the warm-up's minutes and
->   metres counted against it — the re-zeroing that "Carry warm-up into the
->   workout" turns off happens when the warm-up *ends*, and one ended at STOP
->   never reached it. On a route those metres were route already walked. Pulling
->   the safety key holds the warm-up the same way.
-> * **The console fetches its own routes.** Home Assistant is not needed fo fetching
->   routes. Any web server will work fine if you simply have an index.json listing
->   the routes you want to add. The same web server path should contain the GPX
->   files listed in the json. Routes are cached on the treadmill so if the web server
->   cannot be reached nothing will happen to the already loaded routes. To delete a
->   route from the treadmill simply remove it from index.json and sync.
->   At start-up it asks Home Assistant
->   which `.gpx` files are in `www/treadmill/routes/`, fetches them over
->   `/local/` and converts them on the console — so adding a route is putting a
->   file in a folder, and no script has to be run on a third machine. It used to
->   arrive on a *retained* MQTT topic, which holds its last payload forever:
->   this folder had three files and the console was offering two routes, one of
->   them a file renamed weeks earlier, with nothing anywhere saying so. A
->   failure never costs you a route — the cached list stays. The conversion is a
->   port of `stride_gpx.py`'s, held to the original's own output on three real
->   routes by `tools/docker-build.sh test`.
-> * **[docs/DOCKER.md](docs/DOCKER.md)** — build and deploy with nothing
->   installed but Docker. Docker is untested in this fork.
+> **Read [Safety](SAFETY.md) first.** STRIDE controls a motorized treadmill. Selecting Guest or a profile can start the belt immediately. Stop the belt, step off and keep the safety key within reach before switching. Use the physical stop and safety key for an emergency.
 
-> ### 🚧 Early days and factory reset has saved me more than once
->
-> It works, and I walk on it most days, but it works on *my* machine. Nobody
-> else has installed it yet and I've no idea how it behaves on other hardware.
->
-> Nothing here is supported, so use it at your own risk. If it goes wrong a
-> factory reset puts the original software back, and I've done that plenty of
-> times while building this.
->
-> Read the code, take the [protocol notes](protocol/FITPRO_PROTOCOL.md), and
-> tell me what board your treadmill has.
+## What changed
 
-> ⚠️ **This drives a motorised treadmill.** Read [SAFETY.md](SAFETY.md) before
-> you install anything. Your physical safety key is still the stop that matters
-> and it cuts the motor directly. STRIDE drives the incline, but speed is only
-> ever suggested. You decide when to go faster.
+- **Manual STRIDE** opens on demand. Its manifest no longer registers for boot, Home or USB attachment. iFit stays installed and keeps its normal Home and startup settings.
+- **Session Switcher** opens a chooser at startup and adds a movable **Switch interface** button. Tap it to choose an app. Hold still for two seconds until it turns teal, then drag. The button hides on STRIDE’s idle screen and returns on wake.
+- **Controller handoff** releases the USB controller before starting the other app. The switcher hides iFit’s bar and arrows in STRIDE and starts GlassOS in the background on return to iFit. It checks that iFit reclaimed USB and restored its controls.
+- **Recovery** gives you a choice when a controller reports a paused or uncertain state. Tap **Back** to return to the named app, or use **Close both apps** with the safety key removed. The chooser waits for your selection.
 
-> **Gen 7 / iFit 2.0.** Second-hand reports say this update closes the
-> privileged-mode route everything here depends on. If you know how to do this on Gen 7
-> let us know the steps and we can update this
+## Tested setup
 
+One NordicTrack Commercial 2950 with an Android 7.1.2 console (API 25), 1920 × 1080 display, board 406233 and firmware 83.194. The controller identifies as ICON Generic HID (USB 213c:0002). We tested stationary handoffs in both directions, the overlay, the five-minute idle screen and the recovery chooser. This is a single-console report. Other hardware and iFit versions may behave differently.
 
-I got tired of iFit on my NordicTrack. Manual mode, a 400 m loop, and an
-interface that kept asking me to subscribe. The console turns out to be an
-Android tablet talking to a separate motor board, so I replaced what runs on
-the tablet and left the motor board alone.
+The switcher needs authorized local ADB on the console. If iFit turns off debugging on reboot, switching requires re-enabling it. [Troubleshooting](docs/SWITCHER.md#troubleshooting)
 
-The belt and the deck now work with no login, no subscription and no internet.
-If you want it, everything the machine knows turns up in Home Assistant as
-ordinary entities. I built it with Claude Code alongside me, and there's a
-[full write-up of how the jailbreak works](https://theidea.works/blog/jailbreak-nordictrack-treadmill/)
-if you'd rather read the story than the steps.
+## Attribution
 
-**[v0.8](https://github.com/keranm/strideApp/releases/latest)**, in daily use,
-and it now pairs with Zwift over Bluetooth FTMS.
+This fork builds on [Scott-Ain/strideApp v0.8.2](https://github.com/Scott-Ain/strideApp/tree/v0.8.2), with upstream contributions from [keranm](https://github.com/keranm/strideApp), [1h8fulkat](https://github.com/1h8fulkat/strideApp) and [gregaiello](https://github.com/gregaiello/strideApp). See [upstream changes](changes.md), [licensing and notices](NOTICE) and [the upstream README](https://github.com/Scott-Ain/strideApp/blob/v0.8.2/README.md).
 
 ![STRIDE on a NordicTrack console](docs/screenshots/oval-original.png)
 
-**[More screenshots →](docs/GALLERY.md)**
-
----
+[More upstream screenshots](docs/GALLERY.md)
 
 ## What's in here
 
 | | |
 |---|---|
-| **`console/`** | The Android app that replaces iFit on the treadmill's own screen. Talks to the motor board over USB, drives the incline, runs guided walks, and gives you five completely different interfaces to pick from. |
+| **`console/`** | STRIDE and Session Switcher run on the treadmill’s own screen. Talks to the motor board over USB, drives the incline, runs guided walks, and gives you five completely different interfaces to pick from. |
 | **`homeassistant/`** | Optional scripts for the coach, the reminders and a health dashboard. The treadmill shows up in Home Assistant without any of them. |
 | **`protocol/`** | The [FitPro serial protocol](protocol/FITPRO_PROTOCOL.md), decoded and written down. If you're working on a different machine, start here. |
 
@@ -156,69 +63,9 @@ an opinionated health dashboard if you want a starting point.
 
 ---
 
-## Will it work on my treadmill?
-
-Honestly, maybe. It's proven on one machine, mine:
-
-| | |
-|---|---|
-| Model | NordicTrack C 1750 |
-| Generation | Gen 6, the embedded "CLASSIC" console |
-| Motor board | FitPro, device id `0x04` |
-| Reported ranges | incline −3 to +15 %, speed 1.6 to 20 km/h |
-
-Other Gen 6 NordicTrack and ProForm consoles on the same board are probably
-fine, because the protocol looks like a family rather than a single model, but
-nobody has tried. You also need a console you can reach with `adb`, and that's
-the part that varies most by model and year.
-
-[`console/usbprobe`](console/usbprobe) asks your board what it is and changes
-nothing. It's an app you install on the console, so it needs ADB and the iFit
-software out of the way first, which makes it step 6 below rather than
-something you can run today.
-
-**Please open an issue with whatever it tells you,** working or not. A list of
-known-good boards would be the most useful thing this project could have and it
-doesn't exist yet. I'm not buying more treadmills to build one.
-
----
-
 ## Installing
 
-**[docs/INSTALL.md](docs/INSTALL.md)** has the full step by step, but read the
-banner at the top of this page first. Nobody who didn't already know the
-answers has followed that guide yet, and it marks its own weak spots.
-
-In outline:
-
-1. **Factory reset the console.** Stay offline afterwards.
-2. **Enable privileged mode.** Tap ten times, wait seven seconds, tap ten more,
-   then answer the challenge code the console gives you.
-3. **Force stop iFit Admin** (`com.ifit.eru`) and take away its two
-   permissions, then force stop and uninstall iFit (`com.ifit.standalone`).
-4. **Enable ADB over Wi-Fi.** Tap Build number seven times, turn on USB
-   debugging, join your network.
-5. **Run [`tools/unchain.sh`](tools/unchain.sh).** Disables the iFit packages
-   and installs the launcher.
-6. **Identify your board** with [`console/usbprobe`](console/usbprobe), which
-   reads and changes nothing. Report what it says.
-7. **Install the console app**, then set it up on its own screen. Either grab
-   the signed APK from [the latest release](https://github.com/keranm/strideApp/releases/latest)
-   and `adb install -r` it, or build your own — with `console/stride/run.sh` if
-   you have a JDK and the Android SDK, or with
-   [`tools/docker-build.sh`](tools/docker-build.sh) if you would rather install
-   nothing but Docker. See **[docs/DOCKER.md](docs/DOCKER.md)**.
-   Pick one and stay on it — they're signed with different keys, so swapping
-   later means uninstalling and losing your settings.
-8. **Optional:** enter broker details on the console to get the treadmill into
-   Home Assistant, then add the coach.
-
-Stop after step 7 and you've got a treadmill with no subscription. Steps 1 to 7
-need nothing installed on the Home Assistant side.
-
-If you'd rather not drive it by hand, point Claude Code at this repo, give
-it the treadmill's IP address, and ask it to follow the install guide over ADB.
-That's how most of my own installs have gone.
+Use the [two-app installation guide](docs/SWITCHER.md). The upstream replacement procedure disables iFit and changes Home. Avoid the replacement scripts, including `tools/unchain.sh`, for this setup.
 
 ---
 
@@ -277,10 +124,7 @@ Please do. STRIDE is [Apache-2.0](LICENSE), so you can change it, ship it, sell
 it and build something else out of it without asking me. There's no CLA and you
 keep the copyright on whatever you write.
 
-The thing I'd most like back is **what board your treadmill has**, working or
-not. That list is one machine long today and it can only grow from other
-people's treadmills. There's an
-[issue template](https://github.com/keranm/strideApp/issues/new/choose) for it.
+For a compatibility report, include the model, Android version, board and firmware. Leave personal data and credentials out of public reports.
 
 [CONTRIBUTING.md](CONTRIBUTING.md) covers getting set up, where things live,
 how to redesign an interface in a browser without touching a treadmill, and the
@@ -300,8 +144,7 @@ That project is AGPL-3.0 and STRIDE is Apache-2.0, so no code moves between
 them. FTMS is a published Bluetooth SIG specification, and anything built here
 gets built from the spec.
 
-The install guide's [own credit](docs/INSTALL.md#credit) covers the community
-Gen 6 modding guide that steps 1.1 to 1.4 follow.
+The [upstream installation credits](docs/INSTALL.md#credit) cover the community Gen 6 guide.
 
 ---
 

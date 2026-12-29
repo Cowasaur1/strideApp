@@ -14,6 +14,12 @@ See LICENSE for the full text.
 Third-party components
 ================================================================================
 
+AdbLib — com.tananaev:adblib, version 1.3
+--------------------------------------------------------------------------------
+Used in Session Switcher for the on-console ADB connection.
+Copyright (c) 2013, Cameron Gutman. BSD 3-Clause License.
+See docs/ADBLIB-LICENSE.txt and https://github.com/tananaev/adblib.
+
 Eclipse Paho Java Client — org.eclipse.paho.client.mqttv3, version 1.2.5
 --------------------------------------------------------------------------------
 Bundled unmodified in the console application (console/stride), where it is the

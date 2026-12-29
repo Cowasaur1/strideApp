@@ -1696,12 +1696,7 @@ class MainActivity : Activity() {
 
         /** Screen sleep. The panel is the only light in the room at 6am. */
         @JavascriptInterface fun dim(on: Boolean) {
-            runOnUiThread {
-                window.attributes = window.attributes.apply {
-                    screenBrightness = if (on) 0.02f else
-                        WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
-                }
-            }
+            runOnUiThread { setPanelSleep(on) }
         }
 
         /**
@@ -1973,7 +1968,10 @@ class MainActivity : Activity() {
         prefs.edit().putString(PREF_UI, name).apply()
         Log.i(TAG, "ui: switching to $name")
         mqtt.publishUi(name)
-        runOnUiThread { web.loadUrl(assetFor(name)) }
+        runOnUiThread {
+            setPanelSleep(false)
+            web.loadUrl(assetFor(name))
+        }
     }
 
     /**
@@ -4291,13 +4289,33 @@ class MainActivity : Activity() {
         ftms.start()
     }
 
+    private var panelAsleep = false
+
+    private fun setPanelSleep(asleep: Boolean) {
+        if (panelAsleep == asleep) return
+        panelAsleep = asleep
+        window.attributes = window.attributes.apply {
+            screenBrightness = if (asleep) 0.02f else
+                WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+        }
+        notifySwitcher()
+    }
+
+    private fun notifySwitcher() {
+        sendBroadcast(Intent("dev.stride.hud.PANEL")
+            .setPackage("local.console.switcher")
+            .putExtra("asleep", inFront && panelAsleep))
+    }
+
     override fun onResume() {
         super.onResume()
         inFront = true
+        notifySwitcher()
     }
 
     override fun onPause() {
         inFront = false
+        if (panelAsleep) notifySwitcher()
         super.onPause()
     }
 

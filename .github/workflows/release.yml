@@ -93,17 +93,16 @@ jobs:
       # An unsigned APK is what the build produces when the signing config did
       # not take, and adb refuses to install it. Catch that here, where it is a
       # failed workflow, rather than in somebody's download.
-      - name: Verify the APK is signed
+      - name: Verify both APKs and collect notices
         run: |
-          APK=console/stride/app/build/outputs/apk/release/app-release.apk
-          if [ ! -f "$APK" ]; then
-            echo "::error::No signed APK at $APK — the release variant built unsigned."
-            ls -la console/stride/app/build/outputs/apk/release/ || true
-            exit 1
-          fi
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
-          "$APKSIGNER" verify --verbose "$APK"
-          cp "$APK" "stride-${TAG}.apk"
+          for module in app switcher; do
+            APK="console/stride/$module/build/outputs/apk/release/$module-release.apk"
+            "$APKSIGNER" verify --verbose "$APK"
+          done
+          cp console/stride/app/build/outputs/apk/release/app-release.apk "stride-${TAG}.apk"
+          cp console/stride/switcher/build/outputs/apk/release/switcher-release.apk "switcher-${TAG}.apk"
+          sha256sum "stride-${TAG}.apk" "switcher-${TAG}.apk" > SHA256SUMS.txt
 
       # Create-then-upload rather than the other way around: on a fresh tag
       # there is no release yet, and `upload` failing first would put a
@@ -116,4 +115,4 @@ jobs:
             gh release create "$TAG" --title "$TAG" \
               --notes-file docs/RELEASE_NOTES.md
           fi
-          gh release upload "$TAG" "stride-${TAG}.apk" --clobber
+          gh release upload "$TAG" "stride-${TAG}.apk" "switcher-${TAG}.apk" SHA256SUMS.txt LICENSE NOTICE docs/ADBLIB-LICENSE.txt --clobber

@@ -1,4 +1,7 @@
-# Installing STRIDE
+# Upstream replacement installation
+
+> **For STRIDE + iFit, use [the Session Switcher guide](SWITCHER.md).**
+> This historical upstream guide describes a different installation that removes iFit and changes Home. Its reset, removal and launcher steps are incompatible with this fork.
 
 > 🚧 **DRAFT.** Nobody has followed this page end to end on a factory-reset
 > machine. [Report anything that does not match](https://github.com/keranm/strideApp/issues).

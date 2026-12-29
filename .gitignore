@@ -16,6 +16,12 @@ console/*/local.properties
 # --- build output -----------------------------------------------------------
 console/*/build/
 console/*/app/build/
+console/stride/switcher/build/
+*.apk
+*.idsig
+*.dpapi
+*.key
+adbkey*
 console/*/.gradle/
 *.iml
 .idea/
