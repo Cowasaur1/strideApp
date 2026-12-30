@@ -461,8 +461,7 @@ class Tiles(context: Context, private val cfg: Settings) {
         private val KEY = Regex("^/(?:([A-Za-z0-9._-]{1,64})/)?(\\d{1,2})/(\\d{1,7})/(\\d{1,7})\\.png$")
         private const val TIMEOUT_MS = 6000
         private const val SWEEP_EVERY = 64
-        private const val UA =
-            "STRIDE/0.8 (treadmill console; https://github.com/keranm/strideApp)"
+        private const val UA = "STRIDE/0.8.2 (treadmill console)"
 
         /** 1x1 transparent PNG. */
         private val BLANK_PNG: ByteArray = Base64.decode(
