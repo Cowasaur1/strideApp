@@ -3963,6 +3963,25 @@ class MainActivity : Activity() {
     private fun push(s: Snapshot) {
         val json = s.toJson()
         runOnUiThread { web.evaluateJavascript("window.render($json)", null) }
+        if (!inFront) publishDockStats(s)
+    }
+
+    // Only send display values, never a workout command or a profile, to our companion.
+    private var lastDockFrame = 0L
+    private fun publishDockStats(s: Snapshot) {
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastDockFrame < 1000L) return
+        lastDockFrame = now
+        sendBroadcast(Intent("dev.stride.hud.STATS")
+            .setPackage("local.console.switcher")
+            .putExtra("time", now)
+            .putExtra("ok", s.boardOk && !s.dmk && !s.slipping && s.runawayKph <= 0.0)
+            .putExtra("state", Session.name(s.session))
+            .putExtra("metric", s.units == "km")
+            .putExtra("speed", s.speed)
+            .putExtra("incline", s.incline)
+            .putExtra("distance", s.distance)
+            .putExtra("calories", s.calories))
     }
 
     /**
@@ -4304,6 +4323,7 @@ class MainActivity : Activity() {
     private fun notifySwitcher() {
         sendBroadcast(Intent("dev.stride.hud.PANEL")
             .setPackage("local.console.switcher")
+            .putExtra("front", inFront)
             .putExtra("asleep", inFront && panelAsleep))
     }
 
@@ -4315,7 +4335,7 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         inFront = false
-        if (panelAsleep) notifySwitcher()
+        notifySwitcher()
         super.onPause()
     }
 

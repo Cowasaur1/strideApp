@@ -350,7 +350,7 @@ button{
 }
 button:active,button.down{transform:scale(.96);background:rgba(57,224,255,.28)}
 button.primary{border-color:var(--accent);color:var(--accent)}
-button.stop{border-color:var(--alert);color:var(--alert)}
+button.stop{border-color:var(--alert);color:var(--alert);font-size:15px;letter-spacing:0}
 /* Dim what isn't useful in the current state, so START/STOP read clearly. */
 button.muted{opacity:.4}
 button.active{
@@ -726,7 +726,7 @@ html.res1280 .nextstep{left:890px;top:178px}
     <div class="metric"><div class="k">Calories</div><div class="v"><span id="calories">0</span><small>kcal</small></div></div>
     <div class="metric"><div class="k">Heart rate</div><div class="v"><span id="pulse">—</span><small>bpm</small></div></div>
   </div>
-  <button class="act right stop" id="btnStop">COOL DOWN</button>
+  <button class="act right stop" id="btnStop">COOL DOWN / END</button>
 
   <!-- incline -->
   <div class="side left">

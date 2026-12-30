@@ -11,6 +11,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.Closeable;
 import java.io.IOException;
 import java.net.InetSocketAddress;
+import java.net.ConnectException;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyFactory;
@@ -71,20 +72,37 @@ final class LocalShell implements Closeable {
     }
 
     void connect(Context context) throws Exception {
-        socket.connect(new InetSocketAddress("127.0.0.1", 5555), 4000);
+        connect(context, 60);
+    }
+
+    void connect(Context context, int timeoutSeconds) throws Exception {
+        socket.connect(new InetSocketAddress("127.0.0.1", 5555), Math.min(4000, timeoutSeconds * 1000));
         connection = AdbConnection.create(socket, identity(context));
-        if (!connection.connect(60, TimeUnit.SECONDS, false)) {
+        if (!connection.connect(timeoutSeconds, TimeUnit.SECONDS, false)) {
             throw new IOException("ADB timed out. Disconnect any PC session and retry.");
         }
-        socket.setSoTimeout(15000);
+        socket.setSoTimeout(Math.min(15000, timeoutSeconds * 1000));
         if (!read("id").startsWith("uid=2000(shell)")) {
             throw new IOException("Unexpected Android shell identity.");
         }
     }
 
     String read(String fixedCommand) throws IOException, InterruptedException {
+        try {
+            return exchange(fixedCommand);
+        } catch (ConnectException rejected) {
+            // Retry only observations. A rejected stream can already have run its command.
+            if (fixedCommand.startsWith("am ") || fixedCommand.startsWith("input ")) throw rejected;
+            Thread.sleep(150);
+            return exchange(fixedCommand);
+        }
+    }
+
+    private String exchange(String fixedCommand) throws IOException, InterruptedException {
+        // Empty grep results and silent commands must still produce a reply.
+        String marker = "\n__SWITCHER_END__";
         ByteArrayOutputStream result = new ByteArrayOutputStream();
-        try (AdbStream stream = connection.open("shell:" + fixedCommand)) {
+        try (AdbStream stream = connection.open("shell:" + fixedCommand + "; printf '\\n__SWITCHER_END__'")) {
             while (!stream.isClosed()) {
                 try {
                     byte[] chunk = stream.read();
@@ -95,7 +113,9 @@ final class LocalShell implements Closeable {
                 }
             }
         }
-        return new String(result.toByteArray(), StandardCharsets.UTF_8).trim();
+        String reply = new String(result.toByteArray(), StandardCharsets.UTF_8);
+        if (!reply.endsWith(marker)) throw new IOException("Incomplete local shell reply. Check the console.");
+        return reply.substring(0, reply.length() - marker.length()).trim();
     }
 
     @Override public void close() throws IOException {

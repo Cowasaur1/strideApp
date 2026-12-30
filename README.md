@@ -1,8 +1,8 @@
 # STRIDE + iFit Session Switcher
 
-Keep iFit on your NordicTrack and choose STRIDE when you want it. This fork pairs **STRIDE 0.8.2-manual.1** with **Session Switcher 1.11**. After setup, you can switch on the console without a PC.
+Keep iFit on your NordicTrack and choose STRIDE when you want it. The current source pairs **STRIDE 0.8.2-manual.3** with **Session Switcher 1.18**. After setup, you can switch on the console without a PC.
 
-**[Install both apps and set up the switcher](docs/SWITCHER.md)** · [Signed APKs](https://github.com/Cowasaur1/strideApp/releases/latest) · [Safety](SAFETY.md) · [Build from source](docs/SWITCHER.md#build-from-source)
+**[Build and install both apps](docs/SWITCHER.md)** · [Safety](SAFETY.md) · [Build from source](docs/SWITCHER.md#build-from-source)
 
 > **Read [Safety](SAFETY.md) first.** STRIDE controls a motorized treadmill. Selecting Guest or a profile can start the belt immediately. Stop the belt, step off and keep the safety key within reach before switching. Use the physical stop and safety key for an emergency.
 
@@ -11,7 +11,11 @@ Keep iFit on your NordicTrack and choose STRIDE when you want it. This fork pair
 - **Manual STRIDE** opens on demand. Its manifest no longer registers for boot, Home or USB attachment. iFit stays installed and keeps its normal Home and startup settings.
 - **Session Switcher** opens a chooser at startup and adds a movable **Switch interface** button. Tap it to choose an app. Hold still for two seconds until it turns teal, then drag. The button hides on STRIDE’s idle screen and returns on wake.
 - **Controller handoff** releases the USB controller before starting the other app. The switcher hides iFit’s bar and arrows in STRIDE and starts GlassOS in the background on return to iFit. It checks that iFit reclaimed USB and restored its controls.
-- **Recovery** gives you a choice when a controller reports a paused or uncertain state. Tap **Back** to return to the named app, or use **Close both apps** with the safety key removed. The chooser waits for your selection.
+- **Return to the current app** by selecting it again. The switcher checks the USB claim and the running controller process, then returns to the same screen just like **Back**.
+- **Memory** is released after STRIDE connects and the switcher verifies that iFit's dashboard is stopped. Switching back starts the dashboard again and checks that the controls have returned.
+- **Media** opens from **Apps** in STRIDE. The web viewer and supported installed media apps can display a live stats strip. The viewer includes YouTube and Peloton bookmarks. [Viewer compatibility](docs/SWITCHER.md#media-launcher)
+- **Recovery** lets you return to a paused session or choose **Close both apps** after confirming the belt is fully stopped. The safety key can stay in. A running or unknown workout state blocks recovery.
+- **Cooldown** uses the label **COOL DOWN / END** across all five layouts. It starts the configured cooldown. Use **End** on the cooldown screen to finish early.
 
 ## Tested setup
 
@@ -20,6 +24,10 @@ One NordicTrack Commercial 2950 with an Android 7.1.2 console (API 25), 1920 × 
 The switcher needs authorized local ADB on the console. If iFit turns off debugging on reboot, switching requires re-enabling it. [Troubleshooting](docs/SWITCHER.md#troubleshooting)
 
 ## Attribution
+
+Keran McKenzie created STRIDE. Scott Ainslie adapted it for Android 7, WebView 83 and 1920 × 1080 consoles. The upstream forks contributed custom interval sessions, imperial units, cooldown controls and route improvements. The original project links below identify the contributors and their work.
+
+Session Switcher uses AdbLib for its local Android connection. STRIDE uses Eclipse Paho for MQTT and Leaflet for route maps. The local WebView compatibility work used esbuild, core-js and Acorn. See [third-party credits and licenses](NOTICE).
 
 This fork builds on [Scott-Ain/strideApp v0.8.2](https://github.com/Scott-Ain/strideApp/tree/v0.8.2), with upstream contributions from [keranm](https://github.com/keranm/strideApp), [1h8fulkat](https://github.com/1h8fulkat/strideApp) and [gregaiello](https://github.com/gregaiello/strideApp). See [upstream changes](changes.md), [licensing and notices](NOTICE) and [the upstream README](https://github.com/Scott-Ain/strideApp/blob/v0.8.2/README.md).
 

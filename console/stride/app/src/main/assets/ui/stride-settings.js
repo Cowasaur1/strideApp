@@ -1029,7 +1029,7 @@
       'stretch instead. Zero starts at your chosen pace.',
       stepper('warmup_min', S.warmup_min || 0, 0, 10, 1, 'min')));
     g2.appendChild(row('Cool-down',
-      'Runs when you press COOL DOWN, and when a route or a guided plan ' +
+      'Runs when you press COOL DOWN / END, and when a route or a guided plan ' +
       'reaches its end — so a plan lasts this much longer than its stated ' +
       'length.',
       stepper('cooldown_min', S.cooldown_min || 0, 0, 10, 1, 'min')));

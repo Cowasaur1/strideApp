@@ -17,8 +17,13 @@ android {
     defaultConfig {
         minSdk = 25
         targetSdk = 25
-        versionCode = 12
-        versionName = "1.11"
+        versionCode = 19
+        versionName = "1.18"
+    }
+
+    // Local compatibility files are tied to one Peloton deployment.
+    providers.gradleProperty("pelotonAssets").orNull?.let {
+        sourceSets.getByName("main").assets.srcDir(it)
     }
 
     signingConfigs {

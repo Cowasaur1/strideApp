@@ -2,9 +2,6 @@ package local.console.switcher;
 
 import android.os.SystemClock;
 import java.io.IOException;
-import java.text.SimpleDateFormat;
-import java.util.Locale;
-import java.util.TimeZone;
 
 final class Handoff {
     interface Status { void show(String message); }
@@ -14,12 +11,15 @@ final class Handoff {
     }
 
     static final String RECOVERY_STEPS =
-        "1. Make sure the belt is stopped and step off. Remove the safety key and leave it out.\n"
-        + "2. Within two minutes, tap Close both apps, then Key out • Close both.\n"
+        "1. Stop the belt completely and step off. Leave the safety key in.\n"
+        + "2. Tap Close both apps. Confirm that the belt is stopped.\n"
         + "3. When USB is free, choose iFit or STRIDE.";
 
     private static final String STRIDE = "dev.stride.hud";
     private static final String GLASS = "com.ifit.glassos_service";
+    private static final String DASHBOARD =
+        "com.ifit.mithlond/com.ifit.val_dashboard_feature.view.DashboardComposeActivity";
+    private static final String IFIT_START = "com.ifit.mithlond/.view.SplashScreenActivity";
     private static final String DRIVER = "/sys/bus/usb/devices/1-1:1.0/driver";
     private static final String LOG =
         "/storage/emulated/0/Android/data/com.ifit.glassos_service/files/.valinorlogs/log.latest.txt";
@@ -40,60 +40,73 @@ final class Handoff {
             + "; elif [ -d /sys/bus/usb/devices/1-1:1.0 ]; then echo free; else echo absent; fi");
     }
 
-    private void requireIdle(boolean stride) throws Exception {
-        String state = stride
+    // The dashboard may still be on screen after Close both apps.
+    // Only a connected session can be treated as a return.
+    boolean isCurrent(boolean stride) throws Exception {
+        if (!binding().endsWith("/usbfs")) return false;
+        String current = running();
+        return !current.contains("\n") && current.endsWith(stride ? STRIDE : GLASS);
+    }
+
+    private String controllerState(boolean stride) throws Exception {
+        return stride
             ? shell.read("logcat -d -v time -s Stride:V | grep 'board WorkoutMode ->' | tail -n 1")
             : shell.read("grep 'Changed CONSOLE_STATE' " + LOG + " | tail -n 1");
+    }
+
+    private void requireIdle(boolean stride) throws Exception {
+        String state = controllerState(stride);
         boolean idle = stride
             ? state.endsWith("(idle)") || state.endsWith("(safetyKeyOut)")
             : state.endsWith(" to IDLE") || state.endsWith(" to SAFETY_KEY_REMOVED");
         if (!idle) {
             String currentApp = stride ? "STRIDE" : "iFit";
-            throw new RecoveryRequired(
-                "Follow these steps to switch, or tap Back to return to " + currentApp
-                + " and finish your workout.\n" + RECOVERY_STEPS);
+            if (stride ? state.endsWith("(pause)") : state.endsWith(" to PAUSED")) {
+                throw new RecoveryRequired(currentApp + " reports a pause. Tap Back to return to "
+                    + currentApp + ", or follow these steps to switch.\n" + RECOVERY_STEPS);
+            }
+            throw new IOException(currentApp + " reports an active workout or an unknown state. "
+                + "Tap Back to check " + currentApp + " before switching.");
         }
     }
 
-    // A previous workout's key removal must never authorize a new recovery.
-    private boolean recentKeyRemoval(String processes) throws Exception {
-        long now = System.currentTimeMillis();
-        if (processes.contains(STRIDE)) {
-            String report = shell.read("logcat -d -v epoch -s Stride:V | grep 'board WorkoutMode ->' | tail -n 1");
-            if (report.endsWith("-> 8 (safetyKeyOut)")) {
-                String[] fields = report.split("\\s+");
-                long age = now - (long) (Double.parseDouble(fields[0]) * 1000);
-                for (String process : processes.split("\n")) {
-                    if (process.endsWith(STRIDE) && process.split("\\s+")[1].equals(fields[1])) {
-                        return age >= 0 && age <= 120000;
-                    }
-                }
-            }
+    // The user confirms the physical stop. A running or unknown controller
+    // state still blocks release, even if the confirmation dialog was open.
+    static boolean canClosePaused(String process, String state) {
+        if (process.endsWith(STRIDE)) {
+            String[] fields = process.split("\\s+");
+            if (fields.length < 2 || !state.contains("(" + fields[1] + "):")) return false;
+            return state.endsWith("(pause)") || state.endsWith("(idle)")
+                || state.endsWith("(safetyKeyOut)");
         }
-        if (!processes.contains(GLASS)) return false;
-        String report = shell.read("grep 'Changed CONSOLE_STATE' " + LOG + " | tail -n 1");
-        if (!report.endsWith(" to SAFETY_KEY_REMOVED")) return false;
-        SimpleDateFormat time = new SimpleDateFormat("HH:mm:ss.SSS", Locale.US);
-        time.setTimeZone(TimeZone.getTimeZone("UTC"));
-        time.setLenient(false);
-        long reported = time.parse(report.substring(0, 12)).getTime();
-        long localNow = (now + TimeZone.getDefault().getOffset(now)) % 86400000;
-        return (localNow - reported + 86400000) % 86400000 <= 120000;
+        return process.endsWith(GLASS) && (state.endsWith(" to PAUSED") || state.endsWith(" to IDLE")
+            || state.endsWith(" to SAFETY_KEY_REMOVED"));
+    }
+
+    private boolean canClose(String processes) throws Exception {
+        if (processes.isEmpty()) return false;
+        String driver = binding();
+        if (!driver.endsWith("/usbfs") && !driver.equals("free")) return false;
+        if (processes.contains(GLASS)) {
+            String activities = shell.read("dumpsys activity activities | grep -F 'Hist #' | grep -F 'com.ifit.rivendell/'");
+            if (!activities.isEmpty()) return false;
+        }
+        for (String process : processes.split("\n")) {
+            if (!canClosePaused(process, controllerState(process.endsWith(STRIDE)))) return false;
+        }
+        return true;
     }
 
     boolean recoveryAvailable() throws Exception {
-        return recentKeyRemoval(running());
+        return canClose(running());
     }
 
     void closeBoth() throws Exception {
         verifyBoard();
         String processes = running();
-        if (!binding().endsWith("/usbfs") || !recentKeyRemoval(processes) || !running().equals(processes)) {
-            throw new RecoveryRequired(
-                "The switcher could not confirm a recent safety-key removal.\n"
-                + "Keep the belt stopped and stay off it. If the key is still in, remove it now.\n"
-                + "Tap Check local access. If it confirms the key is out, tap Close both apps.\n"
-                + "If the warning persists, leave the key out and check the console.");
+        if (!canClose(processes) || !running().equals(processes)) {
+            throw new IOException("The controller is active or its state is unclear. "
+                + "Tap Back to return to the current app.");
         }
         status.show("Closing STRIDE and iFit’s controller…");
         if (processes.contains(STRIDE)) shell.read("am force-stop --user 0 dev.stride.hud");
@@ -132,14 +145,38 @@ final class Handoff {
         throw new IOException("iFit controls are still present. Check the console before continuing.");
     }
 
+    private void releaseDashboardMemory() {
+        // The dashboard can keep a foreground service alive even when its activity is stopped.
+        // Only release the known background dashboard after a successful STRIDE handoff.
+        try {
+            String tasks = shell.read("dumpsys activity activities | grep -F 'Hist #' | grep -F 'com.ifit.mithlond/'");
+            if (!tasks.contains(DASHBOARD) || tasks.contains("\n")) return;
+            String stopped = shell.read("dumpsys activity activities | grep -A 26 'Hist #0: ActivityRecord.*"
+                + DASHBOARD + "' | grep -F 'state=STOPPED stopped=true'");
+            if (stopped.isEmpty() || hasIfitControls() || !isCurrent(true)) return;
+            requireIdle(true);
+            status.show("Releasing iFit dashboard memory…");
+            shell.read("am force-stop --user 0 com.ifit.mithlond");
+            if (!shell.read("ps | grep -F ' com.ifit.mithlond'").isEmpty()) {
+                android.util.Log.w("SessionSwitcher", "Dashboard process still present");
+            }
+        } catch (Exception unavailable) {
+            // Memory cleanup is optional. Never repeat a handoff on a cleanup failure.
+            android.util.Log.w("SessionSwitcher", "Dashboard cleanup skipped: " + unavailable.getClass().getSimpleName());
+        }
+    }
+
     private void verifyIfitControls() throws Exception {
-        // The controller can be ready before the dashboard has recreated its overlay windows.
-        long end = SystemClock.elapsedRealtime() + 35000;
+        // A cold launch can take longer to recreate the overlay windows.
+        long end = SystemClock.elapsedRealtime() + 55000;
         while (SystemClock.elapsedRealtime() < end) {
-            if (hasIfitControls()) return;
+            if (hasIfitControls()) {
+                String focus = shell.read("dumpsys window windows | grep mCurrentFocus=");
+                if (focus.contains(DASHBOARD) && isCurrent(false)) return;
+            }
             Thread.sleep(800);
         }
-        throw new IOException("iFit connected, but controls could not be verified. Keep the belt stopped and check the screen.");
+        throw new IOException("iFit connected, but the dashboard or controls could not be verified. Keep the belt stopped and check the screen.");
     }
 
     private void open(String activity) throws Exception {
@@ -201,14 +238,14 @@ final class Handoff {
     }
 
     private void showDashboard() throws Exception {
-        String dashboard = "com.ifit.mithlond/com.ifit.val_dashboard_feature.view.DashboardComposeActivity";
         String tasks = shell.read("dumpsys activity activities | grep -F 'Hist #' | grep -F 'com.ifit.mithlond/'");
-        if (tasks.contains(dashboard)) {
-            open(dashboard);
+        if (tasks.contains(DASHBOARD)) {
+            open(DASHBOARD);
         } else if (tasks.contains("com.ifit.mithlond/.view.MainActivity")) {
             open("com.ifit.mithlond/.view.MainActivity");
         } else {
-            open("com.ifit.launcher/.MainActivity");
+            status.show("Starting the iFit dashboard…");
+            open(IFIT_START + " -a android.intent.action.MAIN -c android.intent.category.LAUNCHER");
         }
     }
 
@@ -231,7 +268,12 @@ final class Handoff {
                 || grants.contains(" " + uid(STRIDE) + " ") || prompts.isEmpty()
                 || !claim.contains("USB connection claimed") || !claim.contains("FitPro1 Console Initialized")
                 || claim.toLowerCase(java.util.Locale.US).contains("disconnected")) {
-            throw new RecoveryRequired("Both apps are running. Close both to choose a session.\n" + RECOVERY_STEPS);
+            if (canClose(running())) {
+                throw new RecoveryRequired("Both apps are open. You can close both and choose again.\n"
+                    + RECOVERY_STEPS);
+            }
+            throw new IOException("Both apps are open. An active or unknown workout state prevents closing them. "
+                + "Tap Back to check the console.");
         }
         requireIdle(false);
         status.show("Closing STRIDE’s pending USB request…");
@@ -285,6 +327,7 @@ final class Handoff {
                 requireIdle(true);
                 closeIfitControls();
             }
+            releaseDashboardMemory();
         } else {
             status.show("Reconnecting iFit…");
             startGlass();

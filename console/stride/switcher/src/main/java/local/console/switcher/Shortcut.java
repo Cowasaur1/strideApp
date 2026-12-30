@@ -22,10 +22,12 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.TextView;
+import android.widget.LinearLayout;
 
 public final class Shortcut extends Service {
     static final String BOOT = "local.console.switcher.START_AFTER_BOOT";
     private static final String STRIDE_PANEL = "dev.stride.hud.PANEL";
+    private static final String STRIDE_STATS = "dev.stride.hud.STATS";
     private static final long HOLD_MS = 2000;
     private static final int MOVE_THRESHOLD = 14;
     private static final int BUTTON_COLOR = Color.rgb(23, 53, 79);
@@ -34,6 +36,8 @@ public final class Shortcut extends Service {
     private boolean bootScheduled;
     private WindowManager manager;
     private View button;
+    private LinearLayout bar;
+    private MediaDock dock;
     private WindowManager.LayoutParams layout;
     private int x, y;
     private float touchX, touchY;
@@ -44,8 +48,13 @@ public final class Shortcut extends Service {
     private boolean strideAsleep;
     private final BroadcastReceiver displayEvents = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) {
+            if (STRIDE_STATS.equals(intent.getAction())) {
+                if (dock != null) dock.updateStats(intent);
+                return;
+            }
             if (STRIDE_PANEL.equals(intent.getAction())) {
                 strideAsleep = intent.getBooleanExtra("asleep", false);
+                if (dock != null) dock.onStridePanel(intent.getBooleanExtra("front", false));
             } else {
                 screenOn = Intent.ACTION_SCREEN_ON.equals(intent.getAction());
             }
@@ -63,6 +72,7 @@ public final class Shortcut extends Service {
         super.onCreate();
         screenOn = getSystemService(PowerManager.class).isInteractive();
         IntentFilter events = new IntentFilter(STRIDE_PANEL);
+        events.addAction(STRIDE_STATS);
         events.addAction(Intent.ACTION_SCREEN_OFF);
         events.addAction(Intent.ACTION_SCREEN_ON);
         registerReceiver(displayEvents, events);
@@ -72,8 +82,18 @@ public final class Shortcut extends Service {
         if (button == null) return;
         boolean visible = screenOn && !strideAsleep;
         if (!visible) resetTouch();
-        button.setVisibility(visible ? View.VISIBLE : View.GONE);
+        if (!visible) dock.dismissMenu();
+        bar.setVisibility(visible ? View.VISIBLE : View.GONE);
         Log.i("SessionSwitcher", "Floating button " + (visible ? "visible" : "hidden"));
+    }
+
+    private void resizeDock() {
+        if (button == null) return;
+        int width = 180 + dock.width();
+        int screenWidth = getResources().getDisplayMetrics().widthPixels;
+        layout.width = Math.min(width, screenWidth);
+        layout.x = Math.min(layout.x, screenWidth - layout.width);
+        manager.updateViewLayout(bar, layout);
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int id) {
@@ -85,6 +105,8 @@ public final class Shortcut extends Service {
             .setOngoing(true).setPriority(Notification.PRIORITY_LOW).build());
         if (button == null && Settings.canDrawOverlays(this)) {
             manager = (WindowManager) getSystemService(WINDOW_SERVICE);
+            bar = new LinearLayout(this);
+            bar.setGravity(Gravity.CENTER_VERTICAL);
             TextView label = new TextView(this);
             label.setText("Switch interface");
             label.setTextSize(17);
@@ -105,8 +127,10 @@ public final class Shortcut extends Service {
             layout.y = getSharedPreferences("position", MODE_PRIVATE).getInt("y", 16);
             label.setOnClickListener(v -> startActivity(open));
             label.setOnTouchListener(this::drag);
+            bar.addView(label, new LinearLayout.LayoutParams(180, 50));
+            dock = new MediaDock(this, bar, this::resizeDock);
             try {
-                manager.addView(label, layout);
+                manager.addView(bar, layout);
                 button = label;
                 updateVisibility();
             } catch (SecurityException denied) {
@@ -126,6 +150,7 @@ public final class Shortcut extends Service {
             // Opening the switcher manually during startup satisfies the request.
             handler.removeCallbacksAndMessages(null);
             strideAsleep = false;
+            if (dock != null) dock.reset();
             updateVisibility();
         }
         return START_NOT_STICKY;
@@ -158,7 +183,7 @@ public final class Shortcut extends Service {
                     DisplayMetrics size = getResources().getDisplayMetrics();
                     layout.x = Math.max(0, Math.min(size.widthPixels - layout.width, x + dx));
                     layout.y = Math.max(0, Math.min(size.heightPixels - layout.height, y + dy));
-                    manager.updateViewLayout(view, layout);
+                    manager.updateViewLayout(bar, layout);
                 }
                 return true;
             case MotionEvent.ACTION_UP:
@@ -187,7 +212,8 @@ public final class Shortcut extends Service {
         unregisterReceiver(displayEvents);
         handler.removeCallbacksAndMessages(null);
         touchHandler.removeCallbacks(enableDrag);
-        if (button != null) manager.removeView(button);
+        if (dock != null) dock.reset();
+        if (button != null) manager.removeView(bar);
         stopForeground(true);
         super.onDestroy();
     }

@@ -39,6 +39,23 @@ Paho inside it. Source for the library is available from the Eclipse
 Foundation at https://github.com/eclipse/paho.mqtt.java.
 
 
+Leaflet 1.9.4
+--------------------------------------------------------------------------------
+Used for interactive route maps in console/stride/app/src/main/assets/ui/vendor.
+Copyright (c) 2010-2023, Volodymyr Agafonkin.
+Copyright (c) 2010-2011, CloudMade.
+BSD 2-Clause License. See docs/LEAFLET-LICENSE.txt and https://leafletjs.com/.
+
+
+Local WebView compatibility tools
+--------------------------------------------------------------------------------
+esbuild by Evan Wallace was used to target Chromium 83. Acorn was used to
+check JavaScript syntax. The optional local compatibility files used core-js
+by Denis Pushkarev for missing browser APIs. These tools and the Peloton
+site scripts are separate from the public source and standard build.
+See https://esbuild.github.io/, https://acornjs.github.io/ and https://core-js.io/.
+
+
 Gradle Wrapper — gradle/wrapper/gradle-wrapper.jar
 --------------------------------------------------------------------------------
 Checked into console/stride and console/usbprobe so a clone can build without

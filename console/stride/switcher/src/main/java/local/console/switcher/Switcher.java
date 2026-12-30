@@ -72,8 +72,8 @@ public final class Switcher extends Activity {
         choices.setGravity(Gravity.CENTER);
         ifit = action("iFit", tile, ink, 36);
         stride = action("STRIDE", Color.rgb(114, 224, 211), Color.rgb(12, 40, 48), 36);
-        ifit.setOnClickListener(v -> confirm(false));
-        stride.setOnClickListener(v -> confirm(true));
+        ifit.setOnClickListener(v -> select(false));
+        stride.setOnClickListener(v -> select(true));
         add(choices, ifit, 430, 155);
         add(choices, stride, 430, 155);
         page.addView(choices);
@@ -116,6 +116,34 @@ public final class Switcher extends Activity {
         }
     }
 
+    private void select(boolean toStride) {
+        if (busy) return;
+        // This check only reads the controller binding and running processes.
+        setBusy(true);
+        close.setEnabled(true);
+        new Thread(() -> {
+            boolean current;
+            try (LocalShell shell = new LocalShell()) {
+                shell.connect(this, 2);
+                current = new Handoff(shell, this::show).isCurrent(toStride);
+            } catch (Exception unavailable) {
+                runOnUiThread(() -> {
+                    setBusy(false);
+                    if (!isFinishing() && !isDestroyed()) {
+                        show("Could not check the USB controller. Tap Back to return or Check local access to retry.");
+                    }
+                });
+                return;
+            }
+            runOnUiThread(() -> {
+                setBusy(false);
+                if (isFinishing() || isDestroyed() || !hasWindowFocus()) return;
+                if (current) finish();
+                else confirm(toStride);
+            });
+        }, "check-session").start();
+    }
+
     private void confirm(boolean toStride) {
         String target = toStride ? "STRIDE" : "iFit";
         new AlertDialog.Builder(this)
@@ -132,11 +160,11 @@ public final class Switcher extends Activity {
     private void confirmRecovery() {
         new AlertDialog.Builder(this)
             .setTitle("Close both controller apps?")
-            .setMessage("Stop the belt, step off and remove the safety key. Leave it out until you select an app. "
-                + "Any unfinished workout may be lost. STRIDE and iFit’s controller will close. "
+            .setMessage("Step off and check that the belt is fully stopped and clear. "
+                + "Closing STRIDE and iFit’s controller may discard an unfinished workout. "
                 + "The chooser will stay open.")
             .setNegativeButton("Cancel", null)
-            .setPositiveButton("Key out • Close both", (dialog, which) -> runTest(Action.CLOSE_BOTH))
+            .setPositiveButton("Belt stopped • Close both", (dialog, which) -> runTest(Action.CLOSE_BOTH))
             .show();
     }
 
@@ -164,7 +192,7 @@ public final class Switcher extends Activity {
                 Handoff handoff = new Handoff(shell, this::show);
                 if (action == Action.CHECK) {
                     offerRecovery = handoff.recoveryAvailable();
-                    show(offerRecovery ? "Safety key out. You can close both apps now.\n" + Handoff.RECOVERY_STEPS
+                    show(offerRecovery ? "Local ADB connected. You can close both apps now.\n" + Handoff.RECOVERY_STEPS
                         : "Local ADB connected • Android shell UID 2000");
                 } else if (action == Action.CLOSE_BOTH) {
                     handoff.closeBoth();
