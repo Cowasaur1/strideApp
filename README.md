@@ -31,9 +31,9 @@ Session Switcher uses AdbLib for its local Android connection. STRIDE uses Eclip
 
 This fork builds on [Scott-Ain/strideApp v0.8.2](https://github.com/Scott-Ain/strideApp/tree/v0.8.2), with upstream contributions from [keranm](https://github.com/keranm/strideApp), [1h8fulkat](https://github.com/1h8fulkat/strideApp) and [gregaiello](https://github.com/gregaiello/strideApp). See [upstream changes](changes.md), [licensing and notices](NOTICE) and [the upstream README](https://github.com/Scott-Ain/strideApp/blob/v0.8.2/README.md).
 
-![STRIDE on a NordicTrack console](docs/screenshots/oval-original.png)
+![STRIDE Original at 1920 × 1080 with Pause and Cool Down / End in the header](docs/screenshots/oval-original.png)
 
-[More upstream screenshots](docs/GALLERY.md)
+[See all five layouts on the Commercial 2950](docs/GALLERY.md). The previews use STRIDE’s demo data at the console’s native resolution.
 
 ## What's in here
 

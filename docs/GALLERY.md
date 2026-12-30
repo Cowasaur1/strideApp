@@ -1,14 +1,13 @@
-# Screenshots
+# STRIDE on the NordicTrack Commercial 2950
 
-1280×800, straight off the console. Mocked-up numbers, made-up names.
+These 1920 × 1080 previews use the screens from STRIDE 0.8.2-manual.3 and sample workout data. The [idle clock](#idle-clock) is a direct capture from the 2950. The floating Session Switcher controls appear separately on the console.
 
 ## The five interfaces
 
-Each one is a separate document with its own layout — not a theme. The
-treadmill behaves the same in all of them.
+Choose a layout in **Settings → Interface**. Original uses the full 1920 × 1080 panel. Ember, Cluster, Daylight and Pacer scale their 1280 × 800 layouts to fit the display.
 
 ### Original
-A 400 m oval, lap count in the middle.
+The 400 m oval shows the lap count in the middle. Pause, workout totals and **COOL DOWN / END** sit in the header. Incline controls are on the left and speed controls are on the right.
 
 ![Original](screenshots/oval-original.png)
 
@@ -34,19 +33,15 @@ Chunky pills, hard to misread mid-stride.
 
 ## A guided walk
 
-The oval is replaced by the ground ahead — the profile, where you are on it,
-and the next segment. STRIDE moves the incline; "lift to 6.4 km/h" is only a
-suggestion and the belt doesn't act on it.
+The hill profile shows your position and the next segment. STRIDE adjusts incline automatically in this example. The suggested pace is a cue for the walker.
 
 ![Original, guided walk](screenshots/ui-original.png)
 
-Same walk in Pacer, drawn as a lane:
+Pacer shows the same walk as a series of steps.
 
 ![Pacer, guided walk](screenshots/ui-pacer.png)
 
 ## Settings
-
-On the treadmill's own screen. No config files, no rebuild.
 
 ### Who walks
 Everyone gets their own totals. Coaching and recording are per person, and can
@@ -68,7 +63,7 @@ board stays metric underneath either way.
 ![Display](screenshots/settings-display.png)
 
 ### About
-The board line is read over USB at startup.
+The console reads the board identification over USB at startup. The preview shows the FitPro board family.
 
 ![About](screenshots/settings-about.png)
 
@@ -78,3 +73,9 @@ Nobody is set up out of the box, so it offers a guest walk until you add
 people.
 
 ![Welcome](screenshots/welcome.png)
+
+## Idle clock
+
+On this 2950, the idle screen hides the floating controls. Tap the clock to wake the display.
+
+![STRIDE idle clock captured on the 2950](screenshots/idle-2950.png)
