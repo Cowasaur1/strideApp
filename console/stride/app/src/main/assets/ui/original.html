@@ -357,6 +357,10 @@ button.active{
   border-color:var(--good);color:var(--good);
   background:rgba(93,255,155,.14);opacity:1;
 }
+#btnStart.ready{background:var(--good);color:var(--bg-0);font-size:25px;font-weight:700}
+#btnStart.warmup{letter-spacing:.02em;white-space:nowrap}
+#btnStop.ready{color:var(--ink);border-color:var(--track-line)}
+.topbar .state[data-mode="ready"]{color:var(--good)}
 button.pulse{animation:pulse .9s ease-out 2}
 @keyframes pulse{
   0%{box-shadow:0 0 0 0 rgba(57,224,255,.55)}
@@ -562,6 +566,7 @@ button.pulse{animation:pulse .9s ease-out 2}
   font-size:14px;letter-spacing:.16em;color:var(--ink-faint);
   border-color:rgba(22,37,90,.8);background:rgba(22,37,90,.3);
 }
+#btnHistory{left:38px;right:auto;color:var(--accent)}
 
 #settings{justify-content:flex-start;padding-top:78px}
 #settings h1{font-size:42px}
@@ -622,8 +627,6 @@ button.pulse{animation:pulse .9s ease-out 2}
 
 /* ---- sleep -------------------------------------------------------------- */
 #sleep{background:#000;z-index:80}
-#sleep .t{font-size:112px;font-weight:100;color:#1d2a4d;font-variant-numeric:tabular-nums}
-#sleep .w{margin-top:26px;font-size:17px;color:#16203c;letter-spacing:.3em;text-transform:uppercase}
 /* The coach's closing line on the summary. */
 .sumcoach{margin-top:14px;max-width:820px;font-size:21px;font-weight:300;line-height:1.45;color:var(--accent);opacity:.92}
 
@@ -654,7 +657,61 @@ html.res1280 .plans.grid .plan{margin-top:0;margin-bottom:0}
 /* NEXT and the step warning sit in the sky of the hero, clear of the path
    and of both flanking readouts. */
 html.res1280 .nextstep{left:890px;top:178px}
+/* Watch is only offered on the 2950's 1920 × 1080 panel. The native
+   video window occupies x=272..1648, y=160..934, clear of all controls. */
+#btnWatch{display:none}
+#btnSwitchInterface{
+  position:absolute;left:34px;top:62px;width:224px;max-width:none;margin:0;
+  border-color:var(--accent);color:var(--ink);
+}
+html.res1920 #btnWatch{
+  display:block;position:absolute;left:664px;width:194px;top:6px;
+}
+html.res1920 .controls #btnStart,html.res1920 .controls #btnStop{
+  position:absolute;top:6px;left:1064px;width:164px;
+}
+html.res1920 .controls #btnStop{left:1248px;width:260px;font-size:17px}
+html.res1920 .controls #btnFan{position:absolute;top:6px;left:878px}
+html.res1920 .controls .pair:last-child{margin-left:auto}
+html.res1920 .controls #btnWatch[hidden]{display:none}
+html.res1920 .watching #stage,
+html.res1920 .watching #path,
+html.res1920 .watching #rmap,
+html.res1920 .watching #elev,
+html.res1920 .watching #phase{visibility:hidden}
+/* The native video covers the center. Keep plan cues in the header and
+   leave the interval button reachable, including in video fullscreen. */
+html.res1920 .watching #btnNext{left:auto;right:34px;top:66px;width:200px}
+#watchPlan{display:none}
+html.res1920 .watching #watchPlan.on{
+  display:block;position:absolute;top:58px;left:34px;width:458px;
+  font-variant-numeric:tabular-nums;color:var(--ink);font-size:20px;
+}
+#watchPlan div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:30px}
+#watchPlan .detail{color:var(--ink-dim);font-size:18px}
+#watchPlan .upcoming{color:var(--accent-warm);font-size:18px}
+html.res1920 .watching .step-warning{
+  top:56px!important;left:30px!important;width:466px!important;
+  height:94px;padding:10px 18px!important;border-radius:16px!important;background:#080b0d!important;
+}
+html.res1920 .watching .step-details div{margin-top:0!important;line-height:1.15}
+html.res1920 .watching .step-details div:nth-child(2){font-size:23px!important}
+html.res1920 .watching .step-details div:nth-child(3){font-size:18px!important}
+html.res1920 .watching .step-count{font-size:52px!important}
+#watchPhase{display:none}
+html.res1920 .watching #watchPhase.on{
+  display:block;position:absolute;left:34px;top:66px;width:230px;
+  color:var(--good);font-size:24px;line-height:68px;text-align:center;
+  font-variant-numeric:tabular-nums;
+}
+html.res1920 .watching #watchPhase[data-kind="cooldown"]{color:var(--accent-warm)}
+#btnCooldownWatch{display:none}
+html.res1920 #confirm.cooldown #btnCooldownWatch{display:block}
+html.res1920 .watching #confirm.cooldown{display:none}
+html.res1920 .watching #fanmenu{left:34px;bottom:136px;width:216px;flex-direction:column}
+html.res1920 .watching #fanmenu button{width:100%;margin:3px 0}
 </style>
+<link rel="stylesheet" href="stride-history.css">
 </head>
 <body>
 
@@ -700,11 +757,13 @@ html.res1280 .nextstep{left:890px;top:178px}
     <!-- No number here. It used to say "2 km/h", which was the old default
        rather than the warm-up speed anybody had set, and metric on a console
        that might be reading miles. -->
-    <div class="foot" id="wFoot">Clip the safety key on first — the belt goes to your warm-up pace as soon as you choose.</div>
+    <div class="foot" id="wFoot">Clip on the safety key. Choose a workout, then tap START when ready.</div>
     <button id="btnBack" class="back" style="display:none">← BACK</button>
-    <button id="btnBegin" class="back begin" style="display:none">BEGIN →</button>
+    <button id="btnBegin" class="back begin" style="display:none">NEXT →</button>
+    <button id="btnHistory" class="gear">HISTORY</button>
     <button id="btnSettings" class="gear">SETTINGS</button>
   </div>
+  <button id="btnSwitchInterface">Switch interface</button>
 </div>
 
 <!-- ======================= WORKOUT ==================================== -->
@@ -719,14 +778,18 @@ html.res1280 .nextstep{left:890px;top:178px}
        The two buttons are in the corners and everything that changes the belt
        by a tenth is at the bottom of the screen, as far from them as the
        panel allows. -->
-  <button class="act left primary" id="btnStart">START</button>
   <div class="strip">
     <div class="metric"><div class="k">Elapsed</div><div class="v" id="elapsed">0:00</div></div>
     <div class="metric"><div class="k">Distance</div><div class="v"><span id="distance">0</span><small id="distanceUnit">m</small></div></div>
     <div class="metric"><div class="k">Calories</div><div class="v"><span id="calories">0</span><small>kcal</small></div></div>
     <div class="metric"><div class="k">Heart rate</div><div class="v"><span id="pulse">—</span><small>bpm</small></div></div>
   </div>
-  <button class="act right stop" id="btnStop">COOL DOWN / END</button>
+  <div id="watchPhase"></div>
+  <div id="watchPlan">
+    <div id="watchStep"></div>
+    <div id="watchProgress" class="detail"></div>
+    <div id="watchNext" class="upcoming"></div>
+  </div>
 
   <!-- incline -->
   <div class="side left">
@@ -828,7 +891,10 @@ html.res1280 .nextstep{left:890px;top:178px}
       <button id="btnInclineDown">INCLINE −</button>
       <button id="btnInclineUp">INCLINE +</button>
     </div>
+    <button id="btnWatch" hidden>WATCH</button>
     <button id="btnFan">FAN</button>
+    <button class="act left primary" id="btnStart">START</button>
+    <button class="act right stop" id="btnStop">COOL DOWN / END</button>
     <div class="pair">
       <button id="btnSpeedDown">SPEED −</button>
       <button id="btnSpeedUp">SPEED +</button>
@@ -877,6 +943,7 @@ html.res1280 .nextstep{left:890px;top:178px}
        the screen exists to show. -->
   <p id="pausedWhere">The belt has stopped.</p>
   <div class="row">
+    <button id="btnCooldownWatch">WATCH</button>
     <button class="primary" id="btnResume">RESUME</button>
     <button class="stop" id="btnEnd">END WORKOUT</button>
   </div>
@@ -919,12 +986,10 @@ html.res1280 .nextstep{left:890px;top:178px}
   <div class="x">Dismiss &times;</div>
 </div>
 
-<div class="overlay" id="sleep">
-  <div class="t" id="sleepClock">—</div>
-  <div class="w">Tap to wake</div>
-</div>
+<div class="overlay" id="sleep"></div>
 
 <script src="stride-core.js"></script>
+<script src="stride-history.js"></script>
 <script src="stride-settings.js"></script>
 <script src="stride-session.js"></script>
 <script src="vendor/leaflet.js"></script>
@@ -1072,6 +1137,7 @@ let stepNow = 1;
 
 function showStep(n){
   stepNow = n;
+  $('btnSwitchInterface').style.display = n === 1 ? 'block' : 'none';
   STEPS.forEach((id,i) => $(id).classList.toggle('on', i === n-1));
   $('btnBack').style.display = n > 1 ? 'block' : 'none';
   // BEGIN belongs to the guided picker and nowhere else.
@@ -1080,6 +1146,7 @@ function showStep(n){
   // The interface question belongs with "who is walking", not halfway into
   // choosing a plan.
   $('btnSettings').style.display = n === 1 ? 'block' : 'none';
+  $('btnHistory').style.display = n === 1 ? 'block' : 'none';
 }
 
 function sparkline(cv, pts){
@@ -1291,32 +1358,54 @@ tap($('btnSettings'), () => STRIDE_SETTINGS.open());
 document.addEventListener('stride-settings-closed', buildPeople);
 if ($('btnUiClose')) tap($('btnUiClose'), () => STRIDE_SETTINGS.close());
 
-/* The leftmost button changes job with the phase. Choosing a workout is what
-   starts it now, so there is no START — this slot is skip / pause / resume. */
+/* The smaller layout keeps its original header controls. */
+if (!STRIDE_RES.hi) {
+  $('screenHud').appendChild($('btnStart'));
+  $('screenHud').appendChild($('btnStop'));
+}
+let watchView = 'SHOW TRACK';
+window.watchShown = function(visible) {
+  document.body.classList.toggle('watching', visible);
+  updateWatchLabel();
+  closeFan();
+};
+function updateWatchLabel() {
+  const visible = document.body.classList.contains('watching');
+  const label = !visible ? 'WATCH' : shownMode === 'warmup' ? 'SHOW WARM-UP'
+    : shownMode === 'cooldown' ? 'SHOW COOL DOWN' : watchView;
+  if ($('btnWatch').textContent !== label) $('btnWatch').textContent = label;
+}
+function toggleWatch() {
+  if (typeof Stride.watch === 'function') Stride.watch();
+}
+tap($('btnSwitchInterface'), () => {
+  if (typeof Stride.openSwitcher === 'function') Stride.openSwitcher();
+});
+tap($('btnWatch'), toggleWatch);
+tap($('btnCooldownWatch'), toggleWatch);
+
+/* The same position holds START, SKIP and PAUSE as the workout progresses. */
 tap($('btnStart'), () => {
   closeFan();
   switch (shownMode){
+    case 'ready':    if (!$('btnStart').disabled) Stride.startWorkout(); break;
     case 'warmup':   Stride.skipWarmup();  break;
-    case 'cooldown': Stride.skipCooldown(); break;
+    case 'cooldown': Stride.resume();       break;
     case 'paused':   Stride.resume();      break;
     case 'running':  Stride.pause();       break;
   }
   ack($('btnStart'));
 });
-/* COOL DOWN, not STOP. The belt does not halt — it eases to the cool-down
-   pace and the configured cool-down counts down, ending the walk when it
-   reaches zero. The overlay that used to ask "resume or end?" is that
-   countdown now, and END on it finishes early.
-
-   A cool-down already running is not a thing to start again; the button is
-   muted there and this returns. */
+/* With video open the same controls stay reachable below the player.
+   The first press enters cool-down. END WORKOUT finishes it early. */
 tap($('btnStop'),  () => {
+  if (shownMode === 'ready') { Stride.home(); return; }
+  if (shownMode === 'cooldown') { Stride.end(); return; }
   if (shownMode !== 'warmup' && shownMode !== 'running') return;
   closeFan();
   Stride.end();
-  $('confirm').classList.add('show');
 });
-tap($('btnResume'), () => { $('confirm').classList.remove('show'); Stride.resume(); });
+tap($('btnResume'), () => { if (!$('btnResume').disabled) Stride.resume(); });
 tap($('btnEnd'),    () => { $('confirm').classList.remove('show'); Stride.end(); });
 tap($('btnDone'),   () => Stride.home());
 // The board only pulses mode 8 on removal, so we can't sense the key coming
@@ -1406,7 +1495,7 @@ RZ([37, 68, 99, 129], [22, 40, 58, 76]).forEach(inset => {
 })();
 
 /* --- screens ------------------------------------------------------------- */
-const SCREENS = {welcome:'screenWelcome', warmup:'screenHud', running:'screenHud',
+const SCREENS = {welcome:'screenWelcome', ready:'screenHud', warmup:'screenHud', running:'screenHud',
                  paused:'screenHud', cooldown:'screenHud', summary:'screenSummary'};
 let shownMode = null;
 
@@ -1436,8 +1525,8 @@ function showScreen(mode){
      rightly: the belt has already stopped and there is nothing to cool down
      from. Which left a paused walk finishable only by starting the belt again
      and stopping it a second time — on a treadmill, the wrong way round. */
-  if (mode === 'cooldown' || mode === 'paused') $('confirm').classList.add('show');
-  else $('confirm').classList.remove('show');
+  $('confirm').classList.toggle('cooldown', mode === 'cooldown');
+  $('confirm').classList.toggle('show', mode === 'cooldown' || mode === 'paused');
   if (mode !== 'welcome') STRIDE_SETTINGS.close();
   // Back to the first question whenever we land on the welcome screen, so a
   // finished walk never leaves a half-made choice sitting there.
@@ -1446,59 +1535,14 @@ function showScreen(mode){
      straight onto the summary with half an hour of "idle" already banked — the
      panel dimmed to sleep the instant the first walk ended, before it could be
      read. */
-  lastTouch = performance.now();
+  markActivity();
   shownMode = mode;
 }
 
 /* --- sleep ---------------------------------------------------------------
    Console lives in the room; at rest it should be dark, not a glowing slab.
-   Only sleeps when no workout is in progress. */
-const SLEEP_AFTER_MS = 5 * 60 * 1000;
-/* performance.now(), not Date.now(): this is a duration, and the console's
-   clock is not a reliable way to measure one. The board boots with its RTC at
-   2009 and NTP corrects it a minute or two later — a seventeen-year jump, mid
-   session, that made "time since the last touch" dwarf any threshold and put
-   the screen to sleep on the spot. STRIDE now starts at boot, so it is awake
-   for that jump every single time. Monotonic here for the same reason the
-   Kotlin uses elapsedRealtime() everywhere. */
-let lastTouch = performance.now(), asleep = false;
-
-function wake(){
-  lastTouch = performance.now();
-  if (!asleep) return;
-  /* The tap wakes the panel; the machine behind it is a second question, and
-     only asked when there is one to ask. See STRIDE.wakeStep. */
-  STRIDE.wakeStep($('sleep'), function(){
-    asleep = false;
-    STRIDE.suppress(500);
-    $('sleep').classList.remove('show');
-  });
-}
-
-/* The waking tap must not also press whatever it landed on.
-   Handling it on the overlay itself and calling preventDefault() suppresses
-   the synthetic click that would otherwise be delivered to the button now
-   sitting under the finger — which is how one tap used to both wake the
-   console and start a workout. */
-const sleepEl = $('sleep');
-sleepEl.addEventListener('touchstart', e => { e.preventDefault(); wake(); }, {passive:false});
-sleepEl.addEventListener('mousedown',  e => { e.preventDefault(); wake(); });
-
-/* Everything else only resets the idle timer; it must never wake, or it would
-   tear the overlay away mid-gesture and let the press through again. */
-function markActivity(){ lastTouch = performance.now(); }
-document.addEventListener('touchstart', markActivity, {capture:true, passive:true});
-document.addEventListener('mousedown',  markActivity, {capture:true});
-
-setInterval(() => {
-  const idle = performance.now() - lastTouch;
-  const restful = shownMode === 'welcome' || shownMode === 'summary' || shownMode === null;
-  if (!asleep && restful && idle > SLEEP_AFTER_MS){
-    asleep = true;
-    $('sleep').classList.add('show');
-    Stride.dim(true);
-  }
-}, 5000);
+   A paused workout can sleep without ending the session. */
+const markActivity = STRIDE.installSleep(() => shownMode, 'show');
 
 /* --- the path ahead ------------------------------------------------------
    A ribbon receding to a vanishing point, scrolling towards the walker.
@@ -2258,6 +2302,7 @@ window.render = function(s){
   [...$('fanmenu').querySelectorAll('button')]
     .forEach(b => b.classList.toggle('on', parseInt(b.dataset.fan, 10) === fan));
 
+  $('btnResume').disabled = mode === 'paused' && s.canStart === false;
   if (mode === 'cooldown'){
     $('confirmTitle').textContent = 'Cool down';
     $('pausedWhere').textContent = [
@@ -2274,18 +2319,28 @@ window.render = function(s){
     if (s.segments && s.segment > 0) where.push(`${s.segmentLabel || 'segment ' + s.segment} · ${s.segment} of ${s.segments}`);
     else where.push(displayDistance(s.distance == null ? 0 : s.distance, imperial) +
                     (imperial ? ' mi' : ' m'));
-    where.push('the belt has stopped');
+    where.push(s.canStart === false ? 'Waiting for the controller. You can end the workout now.' : 'the belt has stopped');
     $('pausedWhere').textContent = where.join(' · ');
   }
 
   const moving = (mode === 'running' || mode === 'warmup' || mode === 'cooldown');
   const btn = $('btnStart');
-  btn.textContent = mode === 'warmup'   ? 'SKIP'
-                  : mode === 'cooldown' ? 'SKIP'
+  const ready = mode === 'ready';
+  btn.disabled = ready && s.canStart === false;
+  btn.classList.toggle('muted', btn.disabled);
+  $('btnResume').classList.toggle('muted', $('btnResume').disabled);
+  btn.textContent = ready ? (btn.disabled ? 'WAITING' : 'START')
+                  : mode === 'warmup'   ? 'SKIP WARM-UP'
+                  : mode === 'cooldown' ? 'RESUME'
                   : mode === 'paused'   ? 'RESUME'
                   : 'PAUSE';
   btn.classList.toggle('active', mode === 'running');
-  $('btnStop').classList.toggle('muted', mode === 'cooldown');
+  btn.classList.toggle('ready', ready);
+  btn.classList.toggle('warmup', mode === 'warmup');
+  $('btnStop').textContent = ready ? 'EXIT WORKOUT' : mode === 'cooldown' ? 'END WORKOUT' : 'COOL DOWN / END';
+  $('btnStop').classList.toggle('ready', ready);
+  $('btnInclineUp').classList.toggle('muted', ready);
+  $('btnInclineDown').classList.toggle('muted', ready);
   $('btnSpeedUp').classList.toggle('muted', !moving);
   $('btnSpeedDown').classList.toggle('muted', !moving);
 
@@ -2301,16 +2356,33 @@ window.render = function(s){
      do not. The oval counts laps instead, which is the thing a casual walk
      actually accumulates. */
   const guided = (s.segments || 0) > 0;
+  const watching = document.body.classList.contains('watching');
+  $('btnWatch').hidden = (!ready && !moving) || !!s.dmk || runawayKph > 0;
+  $('watchPhase').classList.toggle('on', timed);
+  watchView = !guided ? 'SHOW TRACK' : s.segmentLeftIsDistance ? 'SHOW ROUTE' : 'SHOW PLAN';
+  updateWatchLabel();
   const session = s.planKind === 'session';
   $('btnNext').classList.toggle('on', session && mode === 'running');
+  $('watchPlan').classList.toggle('on', guided && !timed);
+  if (guided && !timed && watching) {
+    $('watchStep').textContent = ready ? s.plan : s.segmentLabel || s.plan;
+    const remaining = s.segmentLeftIsDistance
+      ? distanceLeft(s.segmentLeft || 0, imperial) : mmss(s.segmentLeft || 0);
+    $('watchProgress').textContent = ready ? s.segments + ' steps'
+      : s.segment + ' of ' + s.segments + ' · ' + remaining + ' left';
+    const speed = session && s.nextSpeed > 0
+      ? displaySpeed(s.nextSpeed, imperial) + (imperial ? ' mph · ' : ' km/h · ') : '';
+    $('watchNext').textContent = !ready && s.nextLabel
+      ? 'Next · ' + speed + Number(s.nextIncline || 0).toFixed(1) + '%' : '';
+  }
   /* A route walk can have either hero. The map only ever draws a route — a
      template has no coordinates — so `mapping` is the conjunction of three
      things: a walk with a plan, a plan with geometry, and a setting asking
      for it. Everything else falls back to the path, which needs nothing. */
-  const mapping = !timed && guided && !!routeGeom && routeView === 'map' && !!window.L;
+  const mapping = !watching && !timed && guided && !!routeGeom && routeView === 'map' && !!window.L;
   mapShowing = mapping;
-  const showStrip = !timed && guided && routeStripShowing();
-  $('path').style.display = (!timed && guided && !mapping) ? 'block' : 'none';
+  const showStrip = !watching && !timed && guided && routeStripShowing();
+  $('path').style.display = (!watching && !timed && guided && !mapping) ? 'block' : 'none';
   $('rmap').style.display = mapping ? 'block' : 'none';
   $('stage').style.display = (!timed && !guided) ? 'block' : 'none';
   $('elev').style.display = showStrip ? 'block' : 'none';
@@ -2357,7 +2429,7 @@ window.render = function(s){
     }
   }
 
-  if (!timed && guided) {
+  if (!watching && !timed && guided) {
     /* The plan's own axis: metres into the route, or seconds into the
        template. Everything that draws the ground takes this, and nothing
        recomputes it. */
@@ -2425,6 +2497,8 @@ window.render = function(s){
     $('phase').dataset.kind = mode;
     $('phaseName').textContent  = mode === 'warmup' ? 'Warm up' : 'Cool down';
     $('phaseClock').textContent = mmss(left);
+    $('watchPhase').dataset.kind = mode;
+    $('watchPhase').textContent = (mode === 'warmup' ? 'Warm-up ' : 'Cool down ') + mmss(left);
     $('phaseNote').textContent  = mode === 'warmup'
       ? 'easing in — skip whenever you’re ready'
       : 'easing down — skip to finish';
@@ -2476,7 +2550,6 @@ setInterval(() => {
   const day = d.toLocaleDateString([], {weekday:'long', day:'numeric', month:'long'});
   $('clock').textContent = t;  $('date').textContent  = day;
   $('wClock').textContent = t; $('wDate').textContent = day;
-  $('sleepClock').textContent = t;
   $('greeting').textContent = greet(d.getHours());
 }, 1000);
 

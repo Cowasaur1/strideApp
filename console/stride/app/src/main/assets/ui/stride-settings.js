@@ -1033,7 +1033,7 @@
       'reaches its end — so a plan lasts this much longer than its stated ' +
       'length.',
       stepper('cooldown_min', S.cooldown_min || 0, 0, 10, 1, 'min')));
-    g2.appendChild(row('Warm-up speed', 'Where a walk starts before the pace is yours.',
+    g2.appendChild(row('Warm-up speed', 'Going above this speed starts the workout early.',
       stepper('warmup_kph', (S.warmup_kph || 2) * speedScale,
         spdMin, spdMax, spdStep, speedUnit, 1, speedScale)));
     // Its own number rather than the warm-up's, which it used to borrow. A
@@ -1042,13 +1042,9 @@
     g2.appendChild(row('Cool-down speed', 'The amble the belt eases back to before the walk ends.',
       stepper('cooldown_kph', (S.cooldown_kph || 3.2) * speedScale,
         spdMin, spdMax, spdStep, speedUnit, 1, speedScale)));
-    /* Off by default. On, the clock and the odometer never stop, which is how
-       this console behaved before the switch existed. */
     g2.appendChild(row('Carry warm-up into the workout',
-      'Off, the workout starts again from 0:00 and zero distance the moment the warm-up ' +
-      'ends, and a guided plan gets its full length — or a route its full distance — ' +
-      'from there. On, the numbers run straight through from the first step you took, ' +
-      'so a route begins however far the warm-up got.',
+      'Keep time, distance, calories and other totals from the first step. ' +
+      'On a route, the warm-up distance counts toward the finish.',
       toggle('carry_warmup', !!S.carry_warmup)));
     sc.appendChild(g2);
 
@@ -1165,7 +1161,8 @@
 
     var g = group('');
     g.appendChild(row('Sleep after',
-      'Shows a clock. Any tap wakes it, and the belt never sleeps mid-walk.',
+      'Applies to Welcome and Summary. Paused workouts sleep after one hour of inactivity. ' +
+      'Tap anywhere to wake the screen.',
       stepper('sleep_min', S.sleep_min || 5, 1, 60, 1, 'min')));
     g.appendChild(row('Clock', '',
       segment('clock_24', [['true', '24 hour'], ['false', '12 hour']],

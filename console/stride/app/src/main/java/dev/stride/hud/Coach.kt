@@ -381,13 +381,9 @@ class Coach {
         val was = lastSession
         lastSession = s.session
 
-        if (s.session == Session.WELCOME) {
+        if (s.session == Session.WELCOME || s.session == Session.READY) {
             if (was != Session.WELCOME) reset()
             return null
-        }
-        // A new workout starts at WARMUP straight from WELCOME or SUMMARY.
-        if (s.session == Session.WARMUP && (was == Session.WELCOME || was == Session.SUMMARY)) {
-            reset()
         }
         if (was == Session.ACTIVE && s.session == Session.PAUSED) pausedAt = now
 

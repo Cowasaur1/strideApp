@@ -676,7 +676,7 @@ function adapt(raw) {
     profile:  raw.who || '',
     control:  segments > 0 ? 'guided' : 'casual',
 
-    /* welcome | warmup | active | paused | cooldown | summary.
+    /* welcome | ready | warmup | active | paused | cooldown | summary.
        'active' rather than Kotlin's 'running' because the handoff says active
        and a run is a mode, not a phase — 'running' meant both. */
     phase:    mode === 'running' ? 'active' : mode,
@@ -952,6 +952,7 @@ function setPlan(p) {
  */
 function screenFor(state) {
   switch (state.phase) {
+    case 'ready':    return 'ready';
     case 'warmup':   return 'warmup';                     // 08
     case 'cooldown': return 'cooldown';
     case 'paused':   return 'paused';                     // 09
@@ -966,9 +967,7 @@ function screenFor(state) {
 /* ===========================================================================
    3. THE SETUP FLOW — who / what / how / which
    ---------------------------------------------------------------------------
-   Screens 01-04. Entirely client side: nothing reaches Kotlin and the belt
-   cannot move until the last step commits, because on this machine choosing a
-   workout *is* starting it.
+   Screens 01-04 select the workout. The ready screen requires a separate START.
    =========================================================================== */
 
 /**
@@ -1071,8 +1070,8 @@ function flow(onStep) {
       f.control = c;
       if (c === 'casual') return f.commit();
       /* A session is built and picked on its own screen (stride-session.js)
-         rather than on a plan step: it has a dozen numbers to set. Its START
-         arms the belt itself, and backing out lands here again. */
+         rather than on a plan step: it has a dozen numbers to set. NEXT opens
+         the ready screen, and backing out lands here again. */
       if (c === 'session') {
         if (global.StrideSession) {
           global.StrideSession.open({ onClose: function () { f.go('control'); } });
@@ -1119,7 +1118,7 @@ function flow(onStep) {
     setMinutes: function (m) { f.minutes = m; return f; },
     setShape:   function (s) { f.shape = s;   return f; },
 
-    /** The one call that arms the belt. */
+    /** Prepare the chosen workout for the ready screen. */
     commit: function () {
       if (f.control === 'casual') { global.Stride.choose(); return f; }
       if (f.control === 'routes') {
@@ -1575,7 +1574,7 @@ function fanLabel(n) { return n ? n + ' OF 4' : 'OFF'; }
    one carrying its own copy of the stub.
    =========================================================================== */
 
-var BRIDGE = ['choose', 'chooseGuided', 'chooseSession', 'nextStep', 'chooseRoute', 'skipWarmup', 'skipCooldown', 'pause',
+var BRIDGE = ['choose', 'chooseGuided', 'chooseSession', 'startWorkout', 'nextStep', 'chooseRoute', 'skipWarmup', 'skipCooldown', 'pause',
               'setSpeed',
               'resume', 'end', 'home', 'speed', 'incline', 'fan', 'setFan',
               'setWalker', 'ackDmk', 'hushCoach', 'dim', 'setUi', 'wakeBoard'];
@@ -1718,8 +1717,8 @@ function stub() {
    ---------------------------------------------------------------------------
    Two things on this console sleep, and the tap only ever woke one of them.
 
-   The panel dims itself after five idle minutes; each UI owns that, because
-   each owns its own sleep screen. The control board runs an idle timer of its
+   The panel goes dark after the configured idle interval.
+   The control board runs an idle timer of its
    own that STRIDE does not set, and when it expires the machine goes dormant —
    FitPro.Mode.SLEEP, which the HUD reads every poll and used to render as a
    shrug. Come back after a week away and everything looks right: the screen
@@ -1769,7 +1768,7 @@ function wakeStep(overlay, done) {
   if (!ask) {
     /* Built here rather than in five documents, and styled inline for the same
        reason: this is one question with one answer, and the five sleep screens
-       are all but identical — a dark field with a clock on it. Deliberately
+       are all but identical — a dark field. Deliberately
        colourless, so it does not have to pick a side between five accents. */
     ask = document.createElement('div');
     ask.className = 'wakeask';
@@ -1781,16 +1780,6 @@ function wakeStep(overlay, done) {
       '<div class="ws" style="margin-top:20px;font-size:20px;color:#837d75"></div>' +
       '<div class="wb" style="margin-top:54px;display:flex"></div>';
     overlay.appendChild(ask);
-  }
-
-  /* The clock and "tap to wake" belong to the sleeping screen, not to this
-     one. Hidden rather than removed — they are the UI's markup, and they go
-     back exactly as they were. */
-  var hidden = [];
-  for (var i = 0; i < overlay.children.length; i++) {
-    if (overlay.children[i] === ask) continue;
-    hidden.push(overlay.children[i]);
-    overlay.children[i].style.visibility = 'hidden';
   }
 
   var timer = null;
@@ -1819,7 +1808,6 @@ function wakeStep(overlay, done) {
   function close() {
     if (timer) { global.clearInterval(timer); timer = null; }
     ask.style.display = 'none';
-    hidden.forEach(function (c) { c.style.visibility = ''; });
     wakeBusy = false;
     done();
   }
@@ -1840,6 +1828,46 @@ function wakeStep(overlay, done) {
     }),
     button('NOT NOW', close)
   ]);
+}
+
+// All layouts use the same blank, touchable surface. Only the first tap
+// wakes it. A sleeping controller still requires its own explicit confirmation.
+function installSleep(getMode, visibleClass) {
+  var overlay = document.getElementById('sleep');
+  var lastTouch = performance.now();
+  var sleeping = false;
+  function activity() { lastTouch = performance.now(); }
+  function dismiss() {
+    activity();
+    sleeping = false;
+    suppress(500);
+    overlay.classList.remove(visibleClass);
+  }
+  global.cancelPanelSleep = dismiss;
+  function wake(event) {
+    if (!sleeping) return;
+    event.preventDefault();
+    wakeStep(overlay, dismiss);
+  }
+  overlay.addEventListener('touchstart', wake, {passive:false});
+  overlay.addEventListener('mousedown', wake);
+  document.addEventListener('touchstart', activity, {capture:true, passive:true});
+  document.addEventListener('mousedown', activity, {capture:true});
+  global.setInterval(function () {
+    if (sleeping) return;
+    var mode = getMode();
+    if (mode !== 'welcome' && mode !== 'summary' && mode !== 'paused') {
+      activity();
+      return;
+    }
+    var timeout = mode === 'paused' ? 60 * 60 * 1000 :
+      (typeof Stride.sleepMs === 'function' ? Stride.sleepMs() : 300000);
+    if (performance.now() - lastTouch < timeout) return;
+    sleeping = true;
+    overlay.classList.add(visibleClass);
+    Stride.dim(true);
+  }, 5000);
+  return activity;
 }
 
 /* ===========================================================================
@@ -2073,6 +2101,7 @@ function stepWarning(raw) {
   }
   if (!warnEl) {
     warnEl = document.createElement('div');
+    warnEl.className = 'step-warning';
     /* Centred in the page's own coordinate space (see stride-res.js): 1280
        wide on three of the screens' layouts, 1920 on the large native one. */
     var sr = global.STRIDE_RES;
@@ -2096,13 +2125,13 @@ function stepWarning(raw) {
     warnKey = key;
     warnEl.innerHTML =
       '<div style="display:flex;align-items:center">' +
-        '<div style="flex:1;min-width:0">' +
+        '<div class="step-details" style="flex:1;min-width:0">' +
           '<div style="font-size:14px;letter-spacing:.3em;color:#f0b43c">NEXT INTERVAL</div>' +
           '<div style="margin-top:8px;font-size:30px;white-space:nowrap;overflow:hidden;' +
             'text-overflow:ellipsis">' + esc(raw.nextLabel) + '</div>' +
           '<div style="margin-top:6px;font-size:22px;color:#aebdc1">' + spec.join(' &middot; ') + '</div>' +
         '</div>' +
-        '<div style="width:110px;text-align:right;font-size:72px;font-weight:300;' +
+        '<div class="step-count" style="width:110px;text-align:right;font-size:72px;font-weight:300;' +
           'font-variant-numeric:tabular-nums;color:#f0b43c">' + secs + '</div>' +
       '</div>';
   }
@@ -2142,6 +2171,7 @@ global.STRIDE = {
   hold: hold,
   suppress: suppress,
   justWoke: justWoke,
+  installSleep: installSleep,
   wakeStep: wakeStep,
 
   mmss: mmss,
@@ -2157,6 +2187,7 @@ global.STRIDE = {
   spdUnit: spdUnit,
   elevUnit: elevUnit,
   applyUnitLabels: applyUnitLabels,
+  setUnits: setUnits,
   durationLabel: durationLabel,
   fanName: fanName,
   fanLabel: fanLabel,

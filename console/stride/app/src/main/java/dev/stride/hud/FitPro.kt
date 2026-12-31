@@ -132,6 +132,7 @@ object FitPro {
         GRADE(1, 2, 0.01, true, true, "Target incline", "%"),
         RPM(5, 2, 1.0, false, false, "Belt RPM", ""),
         DISTANCE(6, 4, 1.0, false, false, "Distance", "m"),
+        KEY_OBJECT(7, 14, 1.0, false, false, "Console keys"),
         FAN_SPEED(8, 1, 1.0, false, true, "Fan", ""),
         // 4 bytes wide, but only byte 0 is bpm — see decode().
         PULSE(10, 4, 1.0, false, false, "Pulse", "bpm"),
@@ -213,6 +214,22 @@ object FitPro {
             out[idx] = (out[idx].toInt() or (1 shl (f.id % 8))).toByte()
         }
         return out
+    }
+
+    /** A mode change travels alone. A reply belongs to the original request,
+     * even when the packet on the wire contains only the mode. */
+    class Write(val request: Map<Field, Double>) {
+        private val mode = request[Field.WORKOUT_MODE]
+        val starting = mode == Mode.RUNNING.toDouble()
+        val packet = if (mode != null && request.size > 1) {
+            mapOf(Field.WORKOUT_MODE to mode)
+        } else request
+
+        fun remaining(reportedMode: Int?): Map<Field, Double>? {
+            if (starting && reportedMode != Mode.RUNNING) return null
+            if (packet === request) return null
+            return request.filterKeys { it != Field.WORKOUT_MODE }
+        }
     }
 
     /**
@@ -400,6 +417,14 @@ object FitPro {
         val len = frame[1].toInt() and 0xFF
         if (len < 4 || len > frame.size) return false
         return frame[len - 1] == checksum(frame, len)
+    }
+
+    /** KeyObject is a packed record. Keep it separate from numeric telemetry. */
+    fun keyObject(response: ByteArray, device: Byte): ByteArray? {
+        if (response.size < 5 || response[0] != device ||
+            response[2].toInt() != Cmd.READ_WRITE_DATA) return null
+        if (rejectReason(response, listOf(Field.KEY_OBJECT)) != null) return null
+        return response.copyOfRange(4, 4 + Field.KEY_OBJECT.size)
     }
 
     /** How long a ReadWriteData response for [reads] must be, to the byte. */

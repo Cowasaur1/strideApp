@@ -10,7 +10,7 @@
 #     docker build -t stride-build:latest tools/docker
 #
 # Pinned on purpose. The SDK packages come from app/build.gradle.kts —
-# compileSdk 34 wants platform 34, and build-tools follows it — and the
+# compileSdk 36 needs platform 36, and build-tools follows it — and the
 # command-line tools zip is pinned to a build number rather than "latest" so
 # that rebuilding this image a year from now produces the same toolchain
 # rather than whatever Google is shipping that week.
@@ -18,8 +18,8 @@ FROM eclipse-temurin:17-jdk
 
 # 11076708 is command-line tools 11.0. Bump deliberately, not incidentally.
 ARG CMDLINE_TOOLS_ZIP=commandlinetools-linux-11076708_latest.zip
-ARG ANDROID_PLATFORM=platforms;android-34
-ARG ANDROID_BUILD_TOOLS=build-tools;34.0.0
+ARG ANDROID_PLATFORM=platforms;android-36
+ARG ANDROID_BUILD_TOOLS=build-tools;35.0.0
 
 ENV ANDROID_HOME=/opt/android-sdk
 ENV ANDROID_SDK_ROOT=/opt/android-sdk

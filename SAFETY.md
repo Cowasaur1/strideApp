@@ -2,13 +2,23 @@
 
 Read this before you install anything.
 
-STRIDE replaces the software on a treadmill console and then drives the
-machine. It sets the belt speed and moves the incline deck while somebody is
-standing on it.
+STRIDE controls a motorized treadmill. On this fork, Session Switcher lets
+you choose which app controls the treadmill while keeping iFit installed.
+Finish the workout and step off before switching.
 
 ---
 
 ## What can hurt you
+
+**A physical speed key can start the belt from the START screen.** On the
+tested 2950, physical Start can also resume a workout paused by physical
+Stop. The controller chooses the restart speed. Attach the safety clip
+before using either control. A screen that says WAITING means the controller
+has yet to confirm readiness. Keep the physical controls clear until ready.
+
+**A dark screen can still have a paused workout.** The display sleeps after
+one hour on Pause. The first touch wakes the screen. Check the workout state
+before using the controls.
 
 **The belt and deck can move without you touching anything.** A guided walk
 changes the incline on its own, and a warm-up ramps the belt up when a workout

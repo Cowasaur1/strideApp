@@ -47,6 +47,14 @@ Copyright (c) 2010-2011, CloudMade.
 BSD 2-Clause License. See docs/LEAFLET-LICENSE.txt and https://leafletjs.com/.
 
 
+Mozilla GeckoView — org.mozilla.geckoview, version 144.0.20251027123126
+--------------------------------------------------------------------------------
+The Watch browser uses Mozilla's ARM64 GeckoView and playback libraries.
+Mozilla publishes the source at https://firefox-source-docs.mozilla.org/
+and the Mozilla Public License at https://www.mozilla.org/en-US/MPL/2.0/.
+The upstream artifacts are available from https://maven.mozilla.org/maven2/.
+
+
 Local WebView compatibility tools
 --------------------------------------------------------------------------------
 esbuild by Evan Wallace was used to target Chromium 83. Acorn was used to

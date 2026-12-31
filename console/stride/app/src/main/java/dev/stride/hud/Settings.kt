@@ -604,21 +604,14 @@ class Settings(context: Context) {
     fun cooldownMs(): Long = prefs.getInt(COOLDOWN_MIN, 2) * 60_000L
     fun warmupKph(): Double = prefs.getFloat(WARMUP_KPH, 2.0f).toDouble()
 
-    /**
-     * Whether the warm-up's time and distance count towards the workout.
-     *
-     * Off, which is what most people mean by "I walked for half an hour": the
-     * warm-up is how you get on the belt, not part of what you came to do, and
-     * a workout that opens at 2:00 and 180 m has already spent some of itself
-     * before the first stride that counted.
-     *
-     * On is what this console did for its whole life before the setting
-     * existed — one continuous clock from the moment the belt first moved.
-     * Worth having, because it is the honest number if you are broadcasting
-     * to something that expects distance only ever to go up. See beginWorkout
-     * in MainActivity for what the two answers actually do.
-     */
-    fun carryWarmup(): Boolean = prefs.getBoolean(CARRY_WARMUP, false)
+    /** Apply the requested change once, including an existing saved Off value. */
+    fun enableWarmupTotalsOnce() {
+        val applied = "warmup_totals_enabled"
+        if (prefs.getBoolean(applied, false)) return
+        prefs.edit().putBoolean(CARRY_WARMUP, true).putBoolean(applied, true).apply()
+    }
+
+    fun carryWarmup(): Boolean = prefs.getBoolean(CARRY_WARMUP, true)
 
     /**
      * The pace a cool-down eases back to.

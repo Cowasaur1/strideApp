@@ -20,20 +20,20 @@ fun secret(key: String, fallback: String = "") =
 
 android {
     namespace = "dev.stride.hud"
-    compileSdk = 34
-    compileSdkExtension = 12
+    compileSdk = 36
 
     buildFeatures { buildConfig = true }
 
     defaultConfig {
         applicationId = "dev.stride.hud"
-        minSdk = 24
+        minSdk = 25
+        ndk { abiFilters += "arm64-v8a" }
         targetSdk = 28
         // Bumped per release, because the About screen is the only place
         // anyone can see which build is on a console, and "0.1-spike · build 1"
         // was still being shown four months and one published repo later.
         versionCode = 9
-        versionName = "0.8.2-manual.3"
+        versionName = "0.8.2-manual.3-paused-sleep"
 
         buildConfigField("String", "MQTT_BROKER", secret("mqtt.broker", ""))
         buildConfigField("String", "MQTT_USER", secret("mqtt.user"))
@@ -118,20 +118,35 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions { jvmTarget = "17" }
+    kotlinOptions {
+        jvmTarget = "17"
+        freeCompilerArgs += "-Xskip-metadata-version-check"
+    }
 }
 
 dependencies {
-    // Plain Java Paho client — the Android "service" variant needs AndroidX,
-    // which this app deliberately avoids.
+    // Match the ARM64 GeckoView and playback libraries tested on the 2950.
+    val geckoVersion = "144.0.20251027123126"
+    implementation("org.mozilla.geckoview:geckoview-arm64-v8a:$geckoVersion") {
+        isTransitive = false
+    }
+    implementation("org.mozilla.geckoview:geckoview-exoplayer2:$geckoVersion") {
+        isTransitive = false
+    }
+    implementation("org.jetbrains.kotlin:kotlin-stdlib:2.2.10")
+    implementation("androidx.annotation:annotation:1.9.1")
+    implementation("androidx.annotation:annotation-experimental:1.5.1")
+    implementation("androidx.collection:collection:1.5.0")
+    implementation("androidx.core:core:1.17.0")
+    implementation("androidx.lifecycle:lifecycle-common:2.9.3")
+    implementation("androidx.lifecycle:lifecycle-process:2.9.3")
+    implementation("com.google.android.gms:play-services-fido:21.2.0")
+    implementation("org.yaml:snakeyaml:2.2")
+
+    // Keep the existing plain Java Paho client for MQTT.
     implementation("org.eclipse.paho:org.eclipse.paho.client.mqttv3:1.2.5")
 
-    // JVM unit tests only — never packaged. There is exactly one thing here
-    // worth testing off the device: Gpx, which is a port of the conversion
-    // half of homeassistant/stride_gpx.py and has to agree with it about what
-    // gradient the deck drives. GpxTest checks that against three real routes
-    // and the script's own output. Everything else in this app needs a board,
-    // a belt or a WebView, and is checked by tools/ui-test.sh or by walking.
+    // JVM tests cover GPX conversion, route sync and workout transitions.
     testImplementation("junit:junit:4.13.2")
 
     // A *real* org.json for the JVM tests.

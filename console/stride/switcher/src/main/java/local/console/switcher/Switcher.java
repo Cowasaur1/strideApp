@@ -23,7 +23,7 @@ public final class Switcher extends Activity {
     private final int muted = Color.rgb(161, 189, 206);
     private final int tile = Color.rgb(30, 62, 79);
     private TextView message;
-    private enum Action { CHECK, IFIT, STRIDE, CLOSE_BOTH }
+    private enum Action { CHECK, IFIT, STRIDE, CHECK_RECOVERY, CLOSE_BOTH, EMERGENCY_CLOSE }
     private Button shortcut, ifit, stride, check, close, recover;
     private boolean busy;
 
@@ -89,7 +89,7 @@ public final class Switcher extends Activity {
         shortcut.setOnClickListener(v -> {
             if (Settings.canDrawOverlays(this)) {
                 startService(new Intent(this, Shortcut.class));
-                show("Tap Switch from either app. Drag it to move it.");
+                show("Use Switch interface on STRIDE’s Welcome screen or the floating button in iFit.");
             } else {
                 startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
                     Uri.parse("package:" + getPackageName())));
@@ -97,7 +97,7 @@ public final class Switcher extends Activity {
         });
         recover = action("Close both apps", Color.rgb(115, 69, 35), ink, 18);
         recover.setVisibility(View.GONE);
-        recover.setOnClickListener(v -> confirmRecovery());
+        recover.setOnClickListener(v -> runTest(Action.CHECK_RECOVERY));
         check.setOnClickListener(v -> runTest(Action.CHECK));
         close.setOnClickListener(v -> finish());
         add(controls, shortcut, 320, 74);
@@ -149,7 +149,7 @@ public final class Switcher extends Activity {
         new AlertDialog.Builder(this)
             .setTitle("Switch to " + target + "?")
             .setMessage("Confirm the belt is fully stopped and clear. Stay at the console. "
-                + (toStride ? "If asked, approve USB access once. Choosing a STRIDE profile can start the belt."
+                + (toStride ? "If asked, approve USB access once. On the START screen, a speed key can move the belt."
                 : "The switcher will close STRIDE and reconnect iFit."))
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Belt stopped • Switch", (dialog, which) ->
@@ -157,7 +157,18 @@ public final class Switcher extends Activity {
             .show();
     }
 
-    private void confirmRecovery() {
+    private void confirmRecovery(boolean emergency) {
+        if (emergency) {
+            new AlertDialog.Builder(this)
+                .setTitle("Force close controller apps?")
+                .setMessage("Stop the belt and step off. Tap Arm recovery, then remove the safety key "
+                    + "within 30 seconds and leave it out. The apps will close once the controller "
+                    + "reports key removal. An unfinished workout may be lost.")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Belt stopped • Arm recovery", (dialog, which) -> runTest(Action.EMERGENCY_CLOSE))
+                .show();
+            return;
+        }
         new AlertDialog.Builder(this)
             .setTitle("Close both controller apps?")
             .setMessage("Step off and check that the belt is fully stopped and clear. "
@@ -190,12 +201,19 @@ public final class Switcher extends Activity {
             try (LocalShell shell = new LocalShell()) {
                 shell.connect(this);
                 Handoff handoff = new Handoff(shell, this::show);
-                if (action == Action.CHECK) {
+                if (action == Action.CHECK_RECOVERY) {
+                    boolean emergency = handoff.needsSafetyKey();
+                    runOnUiThread(() -> {
+                        setBusy(false);
+                        if (!isFinishing() && !isDestroyed() && hasWindowFocus()) confirmRecovery(emergency);
+                    });
+                    return;
+                } else if (action == Action.CHECK) {
                     offerRecovery = handoff.recoveryAvailable();
-                    show(offerRecovery ? "Local ADB connected. You can close both apps now.\n" + Handoff.RECOVERY_STEPS
+                    show(offerRecovery ? "Local ADB connected. Stop the belt and step off, then tap Close both apps."
                         : "Local ADB connected • Android shell UID 2000");
-                } else if (action == Action.CLOSE_BOTH) {
-                    handoff.closeBoth();
+                } else if (action == Action.CLOSE_BOTH || action == Action.EMERGENCY_CLOSE) {
+                    handoff.closeBoth(action == Action.EMERGENCY_CLOSE);
                     show("Both controller apps are closed. USB is free. Choose iFit or STRIDE.");
                 } else {
                     boolean toStride = action == Action.STRIDE;
@@ -204,7 +222,7 @@ public final class Switcher extends Activity {
                 }
                 success = true;
             } catch (Exception failure) {
-                offerRecovery = failure instanceof Handoff.RecoveryRequired;
+                offerRecovery = failure instanceof Handoff.RecoveryRequired || action == Action.CHECK_RECOVERY;
                 String reason = failure.getMessage();
                 show(reason == null ? failure.getClass().getSimpleName() : reason);
                 Log.w("SessionSwitcher", "Failure type: " + failure.getClass().getSimpleName());

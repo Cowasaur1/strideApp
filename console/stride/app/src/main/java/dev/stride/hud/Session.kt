@@ -15,21 +15,35 @@ package dev.stride.hud
  * the safety key.
  */
 object Session {
+    const val STOPPED_KPH = 0.3
     const val WELCOME = 0    // "what are we doing today?"
     const val WARMUP = 1     // easing in at walking pace, skippable
     const val ACTIVE = 2     // the workout proper
     const val PAUSED = 3     // belt stopped, timer held
     const val COOLDOWN = 4   // easing back down, skippable
     const val SUMMARY = 5    // post-workout recap
+    const val READY = 6      // workout selected, waiting for START
 
     fun name(v: Int) = when (v) {
         WELCOME -> "welcome"; WARMUP -> "warmup"; ACTIVE -> "running"
         PAUSED -> "paused"; COOLDOWN -> "cooldown"; SUMMARY -> "summary"
+        READY -> "ready"
         else -> "unknown"
     }
 
     /** States in which the belt is live and the clock is running. */
     fun isMoving(v: Int) = v == WARMUP || v == ACTIVE || v == COOLDOWN
+
+    /** Compare the same tenths shown on the speed dial and in Settings.
+     * A console reading of 3.21 km/h is 2.0 mph on the display. */
+    fun aboveWarmupPace(kph: Double, warmupKph: Double, metric: Boolean): Boolean {
+        val scale = if (metric) 1.0 else 0.621371
+        return Math.round(kph * scale * 10) > Math.round(warmupKph * scale * 10)
+    }
+
+    fun stoppedByController(mode: Int?, wasRunning: Boolean): Boolean =
+        mode == FitPro.Mode.RESULTS || (wasRunning &&
+            (mode == FitPro.Mode.PAUSE || mode == FitPro.Mode.IDLE))
 }
 
 /** One frame of everything both the HUD and Home Assistant need. */
@@ -239,8 +253,27 @@ data class Snapshot(
     val boardLocked: Boolean = false,
     /** User-facing distance and speed units; treadmill protocol stays metric. */
     val units: String = "km",
+    /** A recent speed or incline change can temporarily skew the belt estimate. */
+    val adjusting: Boolean = false,
 ) {
     val mode: String get() = Session.name(session)
+    val canStart: Boolean
+        get() = boardOk && !boardLocked && !dmk && runawayKph <= 0.0 &&
+            beltKph < Session.STOPPED_KPH &&
+            (boardMode == FitPro.Mode.IDLE || boardMode == FitPro.Mode.PAUSE)
+
+    /** A fresh controller run can start a selected workout or continue one
+     * that the physical Stop button paused. The board owns the pace. */
+    fun consolePace(
+        mode: Int?, kph: Double?, minKph: Double, maxKph: Double,
+        stoppedOnConsole: Boolean = false,
+    ): Double? {
+        if (!canStart || planKind == "session") return null
+        val resuming = session == Session.PAUSED && stoppedOnConsole && boardMode == FitPro.Mode.PAUSE
+        if (session != Session.READY && !resuming) return null
+        if (mode != FitPro.Mode.RUNNING || kph == null || kph <= 0.0) return null
+        return kph.takeIf { it in minKph..maxKph }
+    }
 
     /**
      * True when the ground says the belt is well short of what was asked for.
@@ -269,6 +302,12 @@ data class Snapshot(
     val slipping: Boolean
         get() = Session.isMoving(session) && speed > 0.5 && beltKph > 0.0 &&
                 speed - beltKph > 0.8
+
+    /** Only the estimated pace shortfall gets a settling period. */
+    val canWatch: Boolean
+        get() = boardOk && !boardLocked && !dmk && runawayKph <= 0 &&
+                (adjusting || !slipping) &&
+                (session == Session.READY || Session.isMoving(session))
 
     /**
      * JSON string escaping, for the fields that carry text somebody else wrote.
@@ -313,6 +352,7 @@ data class Snapshot(
         append("\"phaseLeft\":${"%.0f".format(phaseLeft)},")
         append("\"phaseTotal\":${"%.0f".format(phaseTotal)},")
         append("\"boardMode\":$boardMode,")
+        append("\"canStart\":$canStart,")
         append("\"boardOk\":$boardOk,")
         append("\"boardLocked\":$boardLocked,")
         append("\"avgSpeed\":${"%.1f".format(avgSpeed)},")

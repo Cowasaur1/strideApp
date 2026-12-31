@@ -11,19 +11,13 @@ val local = Properties().apply {
 
 android {
     namespace = "local.console.switcher"
-    compileSdk = 34
-    compileSdkExtension = 12
+    compileSdk = 36
 
     defaultConfig {
         minSdk = 25
         targetSdk = 25
-        versionCode = 19
-        versionName = "1.18"
-    }
-
-    // Local compatibility files are tied to one Peloton deployment.
-    providers.gradleProperty("pelotonAssets").orNull?.let {
-        sourceSets.getByName("main").assets.srcDir(it)
+        versionCode = 21
+        versionName = "1.21-recovery-test"
     }
 
     signingConfigs {

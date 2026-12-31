@@ -23,11 +23,15 @@ import android.view.View;
 import android.view.WindowManager;
 import android.widget.TextView;
 import android.widget.LinearLayout;
+import java.io.BufferedReader;
+import java.io.FileReader;
+import java.io.IOException;
 
 public final class Shortcut extends Service {
     static final String BOOT = "local.console.switcher.START_AFTER_BOOT";
     private static final String STRIDE_PANEL = "dev.stride.hud.PANEL";
-    private static final String STRIDE_STATS = "dev.stride.hud.STATS";
+    private static final String BACKLIGHT = "/sys/class/backlight/pwm-backlight/actual_brightness";
+    private static final long BACKLIGHT_CHECK_MS = 1000;
     private static final long HOLD_MS = 2000;
     private static final int MOVE_THRESHOLD = 14;
     private static final int BUTTON_COLOR = Color.rgb(23, 53, 79);
@@ -37,7 +41,6 @@ public final class Shortcut extends Service {
     private WindowManager manager;
     private View button;
     private LinearLayout bar;
-    private MediaDock dock;
     private WindowManager.LayoutParams layout;
     private int x, y;
     private float touchX, touchY;
@@ -46,15 +49,25 @@ public final class Shortcut extends Service {
     private boolean dragged;
     private boolean screenOn;
     private boolean strideAsleep;
+    private boolean inlineSwitch;
+    private boolean backlightOff;
+    private final Runnable checkBacklight = this::updateVisibility;
+    private final BroadcastReceiver stoppedPackage = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) {
+            // A force stop skips STRIDE's normal onPause notification.
+            if (intent.getData() != null && "dev.stride.hud".equals(intent.getData().getSchemeSpecificPart())) {
+                strideAsleep = false;
+                inlineSwitch = false;
+                updateVisibility();
+            }
+        }
+    };
     private final BroadcastReceiver displayEvents = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) {
-            if (STRIDE_STATS.equals(intent.getAction())) {
-                if (dock != null) dock.updateStats(intent);
-                return;
-            }
             if (STRIDE_PANEL.equals(intent.getAction())) {
                 strideAsleep = intent.getBooleanExtra("asleep", false);
-                if (dock != null) dock.onStridePanel(intent.getBooleanExtra("front", false));
+                inlineSwitch = intent.getBooleanExtra("front", false)
+                    && intent.getBooleanExtra("inlineSwitch", false);
             } else {
                 screenOn = Intent.ACTION_SCREEN_ON.equals(intent.getAction());
             }
@@ -72,28 +85,33 @@ public final class Shortcut extends Service {
         super.onCreate();
         screenOn = getSystemService(PowerManager.class).isInteractive();
         IntentFilter events = new IntentFilter(STRIDE_PANEL);
-        events.addAction(STRIDE_STATS);
         events.addAction(Intent.ACTION_SCREEN_OFF);
         events.addAction(Intent.ACTION_SCREEN_ON);
         registerReceiver(displayEvents, events);
+        IntentFilter stopped = new IntentFilter(Intent.ACTION_PACKAGE_RESTARTED);
+        stopped.addDataScheme("package");
+        registerReceiver(stoppedPackage, stopped);
     }
 
+    // iFit can turn off the backlight while Android remains interactive.
+    // Read the panel directly, without holding a wake lock or opening ADB.
     private void updateVisibility() {
         if (button == null) return;
-        boolean visible = screenOn && !strideAsleep;
+        handler.removeCallbacks(checkBacklight);
+        boolean visible = screenOn && !strideAsleep && !inlineSwitch;
+        if (visible) {
+            try (BufferedReader input = new BufferedReader(new FileReader(BACKLIGHT))) {
+                backlightOff = Integer.parseInt(input.readLine().trim()) == 0;
+                handler.postDelayed(checkBacklight, BACKLIGHT_CHECK_MS);
+            } catch (IOException | NumberFormatException | SecurityException unavailable) {
+                backlightOff = false;
+            }
+            visible = !backlightOff;
+        }
+        if (bar.getVisibility() == (visible ? View.VISIBLE : View.GONE)) return;
         if (!visible) resetTouch();
-        if (!visible) dock.dismissMenu();
         bar.setVisibility(visible ? View.VISIBLE : View.GONE);
         Log.i("SessionSwitcher", "Floating button " + (visible ? "visible" : "hidden"));
-    }
-
-    private void resizeDock() {
-        if (button == null) return;
-        int width = 180 + dock.width();
-        int screenWidth = getResources().getDisplayMetrics().widthPixels;
-        layout.width = Math.min(width, screenWidth);
-        layout.x = Math.min(layout.x, screenWidth - layout.width);
-        manager.updateViewLayout(bar, layout);
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int id) {
@@ -106,6 +124,7 @@ public final class Shortcut extends Service {
         if (button == null && Settings.canDrawOverlays(this)) {
             manager = (WindowManager) getSystemService(WINDOW_SERVICE);
             bar = new LinearLayout(this);
+            bar.setVisibility(View.GONE);
             bar.setGravity(Gravity.CENTER_VERTICAL);
             TextView label = new TextView(this);
             label.setText("Switch interface");
@@ -128,7 +147,6 @@ public final class Shortcut extends Service {
             label.setOnClickListener(v -> startActivity(open));
             label.setOnTouchListener(this::drag);
             bar.addView(label, new LinearLayout.LayoutParams(180, 50));
-            dock = new MediaDock(this, bar, this::resizeDock);
             try {
                 manager.addView(bar, layout);
                 button = label;
@@ -150,7 +168,7 @@ public final class Shortcut extends Service {
             // Opening the switcher manually during startup satisfies the request.
             handler.removeCallbacksAndMessages(null);
             strideAsleep = false;
-            if (dock != null) dock.reset();
+            inlineSwitch = false;
             updateVisibility();
         }
         return START_NOT_STICKY;
@@ -210,9 +228,9 @@ public final class Shortcut extends Service {
 
     @Override public void onDestroy() {
         unregisterReceiver(displayEvents);
+        unregisterReceiver(stoppedPackage);
         handler.removeCallbacksAndMessages(null);
         touchHandler.removeCallbacks(enableDrag);
-        if (dock != null) dock.reset();
         if (button != null) manager.removeView(bar);
         stopForeground(true);
         super.onDestroy();

@@ -1,13 +1,13 @@
 # STRIDE on the NordicTrack Commercial 2950
 
-These 1920 × 1080 previews use the screens from STRIDE 0.8.2-manual.3 and sample workout data. The [idle clock](#idle-clock) is a direct capture from the 2950. The floating Session Switcher controls appear separately on the console.
+These 1920 × 1080 previews use sample profiles and workout data. The five track views and History show STRIDE 0.8.2-manual.3-paused-sleep. Earlier previews below illustrate the guided and settings screens.
 
 ## The five interfaces
 
 Choose a layout in **Settings → Interface**. Original uses the full 1920 × 1080 panel. Ember, Cluster, Daylight and Pacer scale their 1280 × 800 layouts to fit the display.
 
 ### Original
-The 400 m oval shows the lap count in the middle. Pause, workout totals and **COOL DOWN / END** sit in the header. Incline controls are on the left and speed controls are on the right.
+The oval shows the lap count in the middle. Workout totals are at the top. The bottom row includes **Watch**, **Pause**, **Cool Down / End**, incline and speed controls. A lap is a quarter mile in imperial units or 400 meters in metric units.
 
 ![Original](screenshots/oval-original.png)
 
@@ -30,6 +30,12 @@ The light one, for a bright room.
 Chunky pills, hard to misread mid-stride.
 
 ![Pacer](screenshots/oval-pacer.png)
+
+## Workout history
+
+Select **History** on the profile screen to see the chosen person's totals and individual workouts. The names and figures in this preview are examples.
+
+![Sample history with two profiles and six workouts](screenshots/workout-history.png)
 
 ## A guided walk
 
@@ -74,8 +80,6 @@ people.
 
 ![Welcome](screenshots/welcome.png)
 
-## Idle clock
+## Sleep
 
-On this 2950, the idle screen hides the floating controls. Tap the clock to wake the display.
-
-![STRIDE idle clock captured on the 2950](screenshots/idle-2950.png)
+The display goes dark after the configured idle period on Welcome and Summary, or after one hour on Pause. Tap once to wake the display.

@@ -13,7 +13,7 @@ the same network as the treadmill works fine, and is what this was written on.
 * Docker, and an account in the `docker` group.
 * About 3 GB of disk: ~1.5 GB image, ~1 GB of Gradle dependency cache.
 * Network access to `dl.google.com`, `services.gradle.org` and
-  `repo.maven.apache.org` the first time.
+  `repo.maven.apache.org` and `maven.mozilla.org` the first time.
 * The treadmill reachable over adb-over-Wi-Fi — see
   [INSTALL.md § 1.4](INSTALL.md#14-enable-adb-over-wi-fi).
 
@@ -38,7 +38,7 @@ First run is a few minutes and downloads a lot. After that a build is seconds.
 
 One image, `stride-build:latest`, defined in
 [`tools/docker/Dockerfile`](../tools/docker/Dockerfile). It carries JDK 17,
-the Android SDK (platform 34, build-tools 34.0.0, platform-tools) and `adb`.
+the Android SDK (platform 36, build-tools 35.0.0, platform-tools) and `adb`.
 The same image does both jobs — building needs the JDK and the SDK, deploying
 needs `adb`, and keeping them together means one thing to build and one thing
 to keep current.

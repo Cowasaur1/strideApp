@@ -12,10 +12,6 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
-        <activity android:name=".WebViewer" android:exported="false"
-            android:process=":viewer" android:taskAffinity="local.console.switcher.viewer"
-            android:launchMode="singleTask" android:excludeFromRecents="true"
-            android:screenOrientation="landscape"/>
         <service android:name=".Shortcut" android:exported="false"/>
         <receiver android:name=".BootReceiver" android:exported="false">
             <intent-filter>

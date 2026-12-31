@@ -32,7 +32,20 @@ final class Handoff {
     }
 
     private String running() throws Exception {
-        return shell.read("ps | grep -E ' (dev.stride.hud|com.ifit.glassos_service)$'");
+        String listing = shell.read("ps | grep -E ' (dev.stride.hud|com.ifit.glassos_service)$'");
+        if (listing.isEmpty()) return "";
+        // RSS and process state can change between two reads of the same app.
+        StringBuilder identity = new StringBuilder();
+        for (String line : listing.split("\n")) {
+            String[] fields = line.trim().split("\\s+");
+            if (fields.length < 3 || !fields[1].matches("[0-9]+")) {
+                throw new IOException("Cannot verify the controller process.");
+            }
+            if (identity.length() > 0) identity.append('\n');
+            identity.append(fields[0]).append(' ').append(fields[1]).append(' ')
+                .append(fields[fields.length - 1]);
+        }
+        return identity.toString();
     }
 
     private String binding() throws Exception {
@@ -65,8 +78,8 @@ final class Handoff {
                 throw new RecoveryRequired(currentApp + " reports a pause. Tap Back to return to "
                     + currentApp + ", or follow these steps to switch.\n" + RECOVERY_STEPS);
             }
-            throw new IOException(currentApp + " reports an active workout or an unknown state. "
-                + "Tap Back to check " + currentApp + " before switching.");
+            throw new RecoveryRequired(currentApp + " reports an active workout or an unknown state. "
+                + "Stop the belt, step off and use Close both apps for recovery.");
         }
     }
 
@@ -75,7 +88,9 @@ final class Handoff {
     static boolean canClosePaused(String process, String state) {
         if (process.endsWith(STRIDE)) {
             String[] fields = process.split("\\s+");
-            if (fields.length < 2 || !state.contains("(" + fields[1] + "):")) return false;
+            // Android 7 pads a short PID with spaces in logcat's time format.
+            if (fields.length < 2 || !fields[1].matches("[0-9]+")) return false;
+            if (!state.matches(".*\\(\\s*" + fields[1] + "\\): board WorkoutMode -> .*")) return false;
             return state.endsWith("(pause)") || state.endsWith("(idle)")
                 || state.endsWith("(safetyKeyOut)");
         }
@@ -92,27 +107,62 @@ final class Handoff {
             if (!activities.isEmpty()) return false;
         }
         for (String process : processes.split("\n")) {
-            if (!canClosePaused(process, controllerState(process.endsWith(STRIDE)))) return false;
+            boolean stride = process.endsWith(STRIDE);
+            String state = controllerState(stride);
+            if (!canClosePaused(process, state)) return false;
         }
         return true;
     }
 
     boolean recoveryAvailable() throws Exception {
-        return canClose(running());
+        return !running().isEmpty();
     }
 
-    void closeBoth() throws Exception {
+    boolean needsSafetyKey() throws Exception {
+        verifyBoard();
+        return !canClose(running());
+    }
+
+    void closeBoth(boolean emergency) throws Exception {
         verifyBoard();
         String processes = running();
-        if (!canClose(processes) || !running().equals(processes)) {
-            throw new IOException("The controller is active or its state is unclear. "
-                + "Tap Back to return to the current app.");
+        if (processes.isEmpty()) throw new IOException("No controller apps are running.");
+        if (emergency) {
+            waitForSafetyKey(processes);
+        } else if (!canClose(processes)) {
+            throw new RecoveryRequired("The controller state changed. Tap Close both apps again for recovery.");
+        }
+        if (!running().equals(processes)) {
+            throw new RecoveryRequired("The controller process changed. Check the belt and try again.");
         }
         status.show("Closing STRIDE and iFit’s controller…");
         if (processes.contains(STRIDE)) shell.read("am force-stop --user 0 dev.stride.hud");
         if (processes.contains(GLASS)) shell.read("am force-stop --user 0 com.ifit.glassos_service");
         waitForRelease();
+        // iFit's background screens can restart GlassOS and reclaim USB.
+        shell.read("am force-stop --user 0 com.ifit.rivendell");
+        shell.read("am force-stop --user 0 com.ifit.mithlond");
+        shell.read("am force-stop --user 0 com.ifit.arda");
         if (!running().isEmpty()) throw new IOException("A controller app restarted. Check the console.");
+    }
+
+    private void waitForSafetyKey(String processes) throws Exception {
+        String beforeStride = processes.contains(STRIDE) ? controllerState(true) : "";
+        String beforeGlass = processes.contains(GLASS) ? controllerState(false) : "";
+        status.show("Remove the safety key now and leave it out. Waiting for the controller.");
+        long deadline = SystemClock.elapsedRealtime() + 30000;
+        while (SystemClock.elapsedRealtime() < deadline) {
+            if (!running().equals(processes)) throw new RecoveryRequired("Controller changed. Check the console.");
+            for (String process : processes.split("\n")) {
+                boolean stride = process.endsWith(STRIDE);
+                String state = controllerState(stride);
+                if (state.equals(stride ? beforeStride : beforeGlass)) continue;
+                if (stride && state.endsWith("(safetyKeyOut)") && canClosePaused(process, state)) return;
+                if (!stride && state.endsWith(" to SAFETY_KEY_REMOVED")) return;
+            }
+            Thread.sleep(150);
+        }
+        throw new RecoveryRequired("Could not confirm safety key removal. Keep the belt stopped and use the power switch.");
     }
 
     private void waitForRelease() throws Exception {
@@ -205,7 +255,8 @@ final class Handoff {
                     || line.contains("board did not answer")) {
                     throw new IOException("STRIDE could not open the controller. Choose iFit to recover.");
                 }
-                if (line.contains("board WorkoutMode ->") && binding().endsWith("/usbfs")) {
+                if (line.contains("board WorkoutMode ->") && isCurrent(true)
+                        && canClosePaused(running(), controllerState(true))) {
                     return;
                 }
             }
@@ -268,12 +319,7 @@ final class Handoff {
                 || grants.contains(" " + uid(STRIDE) + " ") || prompts.isEmpty()
                 || !claim.contains("USB connection claimed") || !claim.contains("FitPro1 Console Initialized")
                 || claim.toLowerCase(java.util.Locale.US).contains("disconnected")) {
-            if (canClose(running())) {
-                throw new RecoveryRequired("Both apps are open. You can close both and choose again.\n"
-                    + RECOVERY_STEPS);
-            }
-            throw new IOException("Both apps are open. An active or unknown workout state prevents closing them. "
-                + "Tap Back to check the console.");
+            throw new RecoveryRequired("Both apps are open. Stop the belt, step off and tap Close both apps.");
         }
         requireIdle(false);
         status.show("Closing STRIDE’s pending USB request…");
@@ -317,7 +363,15 @@ final class Handoff {
         }
         waitForRelease();
         if (!running().isEmpty()) throw new IOException("An app restarted before the handoff.");
-        if (stride) closeIfitControls();
+        if (stride) {
+            closeIfitControls();
+            String settings = shell.read("dumpsys activity activities | grep -F 'Hist #' | grep -F 'com.ifit.arda/'");
+            if (!settings.isEmpty()) throw new IOException("Close iFit Settings and return to the dashboard first.");
+            shell.read("am force-stop --user 0 com.ifit.arda");
+            if (!running().isEmpty() || !"free".equals(binding())) {
+                throw new RecoveryRequired("The controller restarted. Stop the belt and tap Close both apps.");
+            }
+        }
         String stamp = shell.read("date +%H:%M:%S");
         if (stride) {
             status.show("Opening STRIDE. Approve USB access if asked.");

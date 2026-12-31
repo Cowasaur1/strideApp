@@ -148,6 +148,7 @@ button{font-family:inherit;color:inherit;background:none;border:none;text-align:
 .btn .lab{position:absolute;left:0;top:32px;width:100%;text-align:center;
           font-size:16px;font-weight:600;letter-spacing:.2em}
 #btnBack{left:44px;top:660px}
+#btnHistory{left:44px;top:660px}
 /* NEXT, during a session only: jumps the plan to the next step. Parked at the
    top-right of the hero column, level with the step name and clear of the
    right-hand figures, because the control row is already eight keys wide. */
@@ -257,6 +258,7 @@ button{font-family:inherit;color:inherit;background:none;border:none;text-align:
 .controls .stop .lab{position:absolute;left:0;top:36px;width:100%;text-align:center;
                      font-size:21px;font-weight:700;letter-spacing:.02em;color:#fff}
 .controls .key.mute{opacity:.45}
+.controls #leadLab.warmup{font-size:16px;letter-spacing:.02em;white-space:nowrap}
 
 /* paused. Opaque, not a scrim: on paper a translucent overlay is mud. Stops at
    the control row so STOP is never behind anything. */
@@ -334,11 +336,8 @@ button{font-family:inherit;color:inherit;background:none;border:none;text-align:
 /* sleep. Even the light one goes properly dark at rest. */
 .sleep{position:absolute;top:0;right:0;bottom:0;left:0;display:none;background:#0c0b09;z-index:80}
 .sleep.on{display:block}
-.sleep .t{position:absolute;left:0;top:300px;width:1280px;text-align:center;
-          font-size:112px;font-weight:200;color:#2b2822;font-variant-numeric:tabular-nums}
-.sleep .w{position:absolute;left:0;top:452px;width:1280px;text-align:center;
-          font-size:17px;letter-spacing:.3em;text-transform:uppercase;color:#201d19}
 </style>
+<link rel="stylesheet" href="stride-history.css">
 </head>
 <body>
 
@@ -349,6 +348,7 @@ button{font-family:inherit;color:inherit;background:none;border:none;text-align:
     <div class="head" style="top:112px" id="greeting">Good morning.</div>
     <div class="sub" style="top:212px">Who&rsquo;s walking?</div>
     <div class="row4" id="people"></div>
+    <button class="card btn" id="btnHistory"><span class="lab">HISTORY</span></button>
     <button class="card btn" id="btnSettings"><span class="lab">SETTINGS</span></button>
   </div>
 
@@ -378,7 +378,7 @@ button{font-family:inherit;color:inherit;background:none;border:none;text-align:
   </div>
 
   <button class="card btn gone" id="btnBack"><span class="lab">BACK</span></button>
-    <button class="card btn gone" id="btnBegin"><span class="lab">BEGIN</span></button>
+    <button class="card btn gone" id="btnBegin"><span class="lab">NEXT</span></button>
 </div>
 
 <!-- ===================== 05–09 · LIVE ================================== -->
@@ -511,12 +511,10 @@ button{font-family:inherit;color:inherit;background:none;border:none;text-align:
   <button class="card close" id="btnUiClose"><span class="lab">CLOSE</span></button>
 </div>
 
-<div class="sleep" id="sleep">
-  <div class="t" id="sleepClock">&mdash;</div>
-  <div class="w">Tap to wake</div>
-</div>
+<div class="sleep" id="sleep"></div>
 
 <script src="stride-core.js"></script>
+<script src="stride-history.js"></script>
 <script src="stride-settings.js"></script>
 <script src="stride-session.js"></script>
 <script>
@@ -727,6 +725,7 @@ let shownScreen = null, shownPhase = null;
 
 tap($('btnLead'), () => {
   switch (shownPhase){
+    case 'ready':    Stride.startWorkout(); break;
     case 'warmup':   Stride.skipWarmup();   break;
     case 'cooldown': Stride.skipCooldown(); break;
     case 'paused':   Stride.resume();       break;
@@ -738,6 +737,7 @@ tap($('btnLead'), () => {
    reaches zero. This overlay is that countdown now, and END on it finishes
    early. A cool-down already running is not a thing to start again. */
 tap($('btnStop'), () => {
+  if (shownPhase === 'ready') { Stride.home(); return; }
   if (shownPhase !== 'active' && shownPhase !== 'warmup') return;
   Stride.end();
   $('paused').classList.add('on');
@@ -779,38 +779,7 @@ window.coach = function(c){
 };
 
 /* ---- sleep --------------------------------------------------------------- */
-const SLEEP_AFTER_MS = 5 * 60 * 1000;
-/* performance.now(), not Date.now(): this is a duration, and the console's
-   clock is not a reliable way to measure one. The board boots with its RTC at
-   2009 and NTP corrects it a minute or two later — a seventeen-year jump, mid
-   session, that made "time since the last touch" dwarf any threshold and put
-   the screen to sleep on the spot. STRIDE now starts at boot, so it is awake
-   for that jump every single time. Monotonic here for the same reason the
-   Kotlin uses elapsedRealtime() everywhere. */
-let lastTouch = performance.now(), asleep = false;
-$('sleep').addEventListener('touchstart', e => { e.preventDefault(); wake(); }, {passive:false});
-$('sleep').addEventListener('mousedown',  e => { e.preventDefault(); wake(); });
-function wake(){
-  lastTouch = performance.now();
-  if (!asleep) return;
-  /* The tap wakes the panel; the machine behind it is a second question, and
-     only asked when there is one to ask. See STRIDE.wakeStep. */
-  STRIDE.wakeStep($('sleep'), function(){
-    asleep = false;
-    STRIDE.suppress(500);
-    $('sleep').classList.remove('on');
-  });
-}
-document.addEventListener('touchstart', () => { lastTouch = performance.now(); }, {capture:true, passive:true});
-document.addEventListener('mousedown',  () => { lastTouch = performance.now(); }, {capture:true});
-setInterval(() => {
-  const restful = shownScreen === 'scSetup' || shownScreen === 'scSummary' || shownScreen === null;
-  if (!asleep && restful && performance.now() - lastTouch > SLEEP_AFTER_MS){
-    asleep = true;
-    $('sleep').classList.add('on');
-    Stride.dim(true);
-  }
-}, 5000);
+const markActivity = STRIDE.installSleep(() => shownPhase, 'on');
 
 /* ---- screens ------------------------------------------------------------- */
 function showScreen(id){
@@ -819,7 +788,7 @@ function showScreen(id){
   if (id === 'scSetup'){ flow.reset(); STRIDE.resetDerived(); }
   if (id !== 'scSetup') STRIDE_SETTINGS.close();
   if (id !== 'scLive'){ $('paused').classList.remove('on'); $('coach').classList.remove('show'); }
-  lastTouch = performance.now();
+  markActivity();
   shownScreen = id;
 }
 
@@ -836,6 +805,7 @@ window.render = function(raw){
   if (screen === 'summary'){ showScreen('scSummary'); renderSummary(s); shownPhase = s.phase; return; }
 
   showScreen('scLive');
+  if (s.phase === 'paused' && shownPhase !== 'paused') markActivity();
   shownPhase = s.phase;
   const guided = s.control === 'guided';
   const session = s.plan.kind === 'session';
@@ -843,7 +813,8 @@ window.render = function(raw){
   $('btnNext').classList.toggle('gone', !(session && s.phase === 'active'));
 
   const word =
-      s.phase === 'warmup'   ? 'WARMING UP'
+      s.phase === 'ready'    ? 'READY'
+    : s.phase === 'warmup'   ? 'WARMING UP'
     : s.phase === 'cooldown' ? 'COOLING DOWN'
     : s.phase === 'paused'   ? 'PAUSED'
     : 'WORKING OUT';
@@ -895,8 +866,13 @@ window.render = function(raw){
   pulseEl.innerHTML = bpm > 0 ? bpm + '<span class="u"> bpm</span>' : 'no reading';
 
   $('fanLab').textContent  = STRIDE.fanLabel(s.fan);
-  $('leadLab').textContent = timed ? 'SKIP' : s.phase === 'paused' ? 'RESUME' : 'PAUSE';
+  $('leadLab').classList.toggle('warmup', s.phase === 'warmup');
+  $('leadLab').textContent = s.phase === 'ready' ? 'START'
+    : s.phase === 'warmup' ? 'SKIP WARM-UP'
+    : s.phase === 'cooldown' ? 'SKIP'
+    : s.phase === 'paused' ? 'RESUME' : 'PAUSE';
   const moving = s.phase === 'active' || timed;
+  $('btnStop').querySelector('.lab').textContent = s.phase === 'ready' ? 'EXIT WORKOUT' : 'COOL DOWN / END';
   $('btnSpeedUp').classList.toggle('mute', !moving);
   $('btnSpeedDown').classList.toggle('mute', !moving);
 
@@ -995,7 +971,6 @@ setInterval(() => {
   const t = d.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
   const day = d.toLocaleDateString([], {weekday:'short'}).toUpperCase();
   $('stRight').textContent  = t + ' ' + day;
-  $('sleepClock').textContent = t;
   $('stamp').textContent = 'STRIDE · ' + t + ' ' +
     d.toLocaleDateString([], {weekday:'long'}).toUpperCase();
   const h = d.getHours();

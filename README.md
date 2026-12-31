@@ -1,39 +1,39 @@
 # STRIDE + iFit Session Switcher
 
-Keep iFit on your NordicTrack and choose STRIDE when you want it. The current source pairs **STRIDE 0.8.2-manual.3** with **Session Switcher 1.18**. After setup, you can switch on the console without a PC.
+Keep iFit on your NordicTrack Commercial 2950 and choose STRIDE on the console. This fork pairs **STRIDE 0.8.2-manual.3-paused-sleep** with **Session Switcher 1.21-recovery-test**. The switcher uses local ADB after setup. STRIDE runs the workout and the built-in Watch browser.
 
-**[Build and install both apps](docs/SWITCHER.md)** · [Safety](SAFETY.md) · [Build from source](docs/SWITCHER.md#build-from-source)
+[Build and install](docs/SWITCHER.md) · [Safety](SAFETY.md) · [What's new](docs/RELEASE_NOTES.md) · [Screen gallery](docs/GALLERY.md)
 
-> **Read [Safety](SAFETY.md) first.** STRIDE controls a motorized treadmill. Selecting Guest or a profile can start the belt immediately. Stop the belt, step off and keep the safety key within reach before switching. Use the physical stop and safety key for an emergency.
+> **Read [Safety](SAFETY.md) before using STRIDE.** Selecting a profile and workout opens the START screen. The physical speed keys can move the belt from that screen. Attach the safety clip, keep the deck clear when switching apps and use the physical stop or safety key in an emergency.
 
-## What changed
+## What's new
 
-- **Manual STRIDE** opens on demand. Its manifest no longer registers for boot, Home or USB attachment. iFit stays installed and keeps its normal Home and startup settings.
-- **Session Switcher** opens a chooser at startup and adds a movable **Switch interface** button. Tap it to choose an app. Hold still for two seconds until it turns teal, then drag. The button hides on STRIDE’s idle screen and returns on wake.
-- **Controller handoff** releases the USB controller before starting the other app. The switcher hides iFit’s bar and arrows in STRIDE and starts GlassOS in the background on return to iFit. It checks that iFit reclaimed USB and restored its controls.
-- **Return to the current app** by selecting it again. The switcher checks the USB claim and the running controller process, then returns to the same screen just like **Back**.
-- **Memory** is released after STRIDE connects and the switcher verifies that iFit's dashboard is stopped. Switching back starts the dashboard again and checks that the controls have returned.
-- **Media** opens from **Apps** in STRIDE. The web viewer and supported installed media apps can display a live stats strip. The viewer includes YouTube and Peloton bookmarks. [Viewer compatibility](docs/SWITCHER.md#media-launcher)
-- **Recovery** lets you return to a paused session or choose **Close both apps** after confirming the belt is fully stopped. The safety key can stay in. A running or unknown workout state blocks recovery.
-- **Cooldown** uses the label **COOL DOWN / END** across all five layouts. It starts the configured cooldown. Use **End** on the cooldown screen to finish early.
+- **Start and Stop.** Tap START or use a numbered speed key on a ready manual workout. When the controller reports a valid running speed, STRIDE starts at that pace. Physical Stop pauses the workout. Physical Start can resume it at the controller's reported pace. **End Workout** from Pause goes straight to the summary.
+- **Warm-up.** Tap **Skip Warm-up** or go above the configured warm-up speed. Time, distance, calories and other totals carry into the workout by default. You can change this in Settings.
+- **History.** Tap **History** on the profile screen. Select a person to see their saved workouts, totals and average speeds. The console keeps up to 750 qualifying workouts across all profiles. Guest workouts are excluded.
+- **Watch.** In Original on the 1920 × 1080 console, open Peloton or YouTube from the workout screen. A blue ring and **Tap received** acknowledge a touch. The toolbar shows page-loading progress. Use **Exit Video** to return to the workout. [Watch guide](docs/SWITCHER.md#watch)
+- **Sleep.** A paused workout goes dark after an hour without a touch. The first tap wakes the display and leaves the workout paused. Welcome and Summary use the **Sleep after** setting. STRIDE saves the backlight level before sleep so it can restore it after a restart.
+- **Switching.** The chooser checks which app owns the USB controller before switching. Use **Switch interface** on STRIDE's Welcome screen or the movable button in iFit. [Recovery instructions](docs/SWITCHER.md#recover-from-a-workout-warning)
 
 ## Tested setup
 
-One NordicTrack Commercial 2950 with an Android 7.1.2 console (API 25), 1920 × 1080 display, board 406233 and firmware 83.194. The controller identifies as ICON Generic HID (USB 213c:0002). We tested stationary handoffs in both directions, the overlay, the five-minute idle screen and the recovery chooser. This is a single-console report. Other hardware and iFit versions may behave differently.
+One NordicTrack Commercial 2950 with Android 7.1.2 (API 25), a 1920 × 1080 display, board 406233 and firmware 83.194. The controller reports ICON Generic HID (USB 213c:0002).
 
-The switcher needs authorized local ADB on the console. If iFit turns off debugging on reboot, switching requires re-enabling it. [Troubleshooting](docs/SWITCHER.md#troubleshooting)
+We tested physical Stop and Resume, repeated numbered starts from Pause, a new workout after End, the warm-up transition, profile history and Peloton touch feedback on the console. A numbered start from Idle failed in an earlier test. Use the on-screen START if a speed key has no effect. The one-hour timeout and wake behavior passed simulated clock tests across all five layouts.
+
+Switching requires authorized local ADB on the console. Disconnect the PC after setup so the switcher can connect. [Troubleshooting](docs/SWITCHER.md#troubleshooting)
 
 ## Attribution
 
 Keran McKenzie created STRIDE. Scott Ainslie adapted it for Android 7, WebView 83 and 1920 × 1080 consoles. The upstream forks contributed custom interval sessions, imperial units, cooldown controls and route improvements. The original project links below identify the contributors and their work.
 
-Session Switcher uses AdbLib for its local Android connection. STRIDE uses Eclipse Paho for MQTT and Leaflet for route maps. The local WebView compatibility work used esbuild, core-js and Acorn. See [third-party credits and licenses](NOTICE).
+Session Switcher uses AdbLib for its local Android connection. STRIDE uses GeckoView for Watch, Eclipse Paho for MQTT and Leaflet for route maps. See [third-party credits and licenses](NOTICE).
 
 This fork builds on [Scott-Ain/strideApp v0.8.2](https://github.com/Scott-Ain/strideApp/tree/v0.8.2), with upstream contributions from [keranm](https://github.com/keranm/strideApp), [1h8fulkat](https://github.com/1h8fulkat/strideApp) and [gregaiello](https://github.com/gregaiello/strideApp). See [upstream changes](changes.md), [licensing and notices](NOTICE) and [the upstream README](https://github.com/Scott-Ain/strideApp/blob/v0.8.2/README.md).
 
-![STRIDE Original at 1920 × 1080 with Pause and Cool Down / End in the header](docs/screenshots/oval-original.png)
+![STRIDE Original at 1920 × 1080 with the workout controls below the track](docs/screenshots/oval-original.png)
 
-[See all five layouts on the Commercial 2950](docs/GALLERY.md). The previews use STRIDE’s demo data at the console’s native resolution.
+[See all five layouts on the Commercial 2950](docs/GALLERY.md). The previews use demo data at the console’s native resolution.
 
 ## What's in here
 
@@ -73,7 +73,7 @@ an opinionated health dashboard if you want a starting point.
 
 ## Installing
 
-Use the [two-app installation guide](docs/SWITCHER.md). The upstream replacement procedure disables iFit and changes Home. Avoid the replacement scripts, including `tools/unchain.sh`, for this setup.
+Use the [two-app installation guide](docs/SWITCHER.md). Keep iFit and the existing Home settings. The upstream replacement scripts, including `tools/unchain.sh`, disable iFit and change Home.
 
 ---
 
@@ -121,7 +121,7 @@ A few decisions that will save you reading the code to find them.
   sensors hold yesterday's closing total and look exactly like today's running
   total, so the coach quoted yesterday's numbers back at me as though they were
   fresh.
-- **Coaching and recording are per person, not per console.** Guests get
+- **Coaching and recording follow the selected profile.** Guests get
   neither. They're summarised at the end of a walk and then forgotten.
 
 ---

@@ -22,6 +22,16 @@ console/stride/switcher/build/
 *.dpapi
 *.key
 adbkey*
+*.aar
+*.sqlite*
+*.db
+**/cookies*
+**/logins.json
+**/history.json
+**/browser-data/
+**/gecko-profile/
+**/test-browser-*/
+**/local-maven/
 console/*/.gradle/
 *.iml
 .idea/

@@ -761,7 +761,7 @@
     }));
     foot.appendChild(el('div', 'ss-gap'));
     foot.appendChild(m);
-    startBtn = press(el('button', 'ss-pill ss-big ss-go', 'START'), function () {
+    startBtn = press(el('button', 'ss-pill ss-big ss-go', 'NEXT'), function () {
       var s = findSession(selectedId);
       if (!s) { say(m, 'Choose a session first.'); return; }
       start(s, m);
@@ -952,7 +952,7 @@
       }
       doSave();
     }));
-    foot.appendChild(press(el('button', 'ss-pill ss-big ss-go', 'START'), function () {
+    foot.appendChild(press(el('button', 'ss-pill ss-big ss-go', 'NEXT'), function () {
       saveAfterName = false;
       closeKeyboard();
       start(draft, m);
