@@ -5,7 +5,9 @@ import android.app.AlertDialog;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
+import android.text.TextUtils;
 import android.util.Log;
+import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
@@ -41,6 +43,8 @@ final class WatchPanel extends FrameLayout {
     private final GeckoView browser;
     private final LinearLayout toolbar;
     private final TextView status;
+    private final LinearLayout coachRibbon;
+    private final TextView coachText;
     private final View tapRing;
     private final int touchSlop;
     private final Runnable clearTap = this::clearTapMessage;
@@ -58,7 +62,7 @@ final class WatchPanel extends FrameLayout {
     private boolean fullscreen;
     private boolean canGoBack;
 
-    WatchPanel(Activity activity, Runnable returnToHud) {
+    WatchPanel(Activity activity, Runnable returnToHud, Runnable dismissCoach) {
         super(activity);
         this.returnToHud = returnToHud;
         setVisibility(GONE);
@@ -105,7 +109,40 @@ final class WatchPanel extends FrameLayout {
         addView(toolbar);
         exit = button("×  EXIT VIDEO", v -> returnToHud.run());
         addView(exit);
+
+        // A native sibling of GeckoView stays above the video, even in fullscreen.
+        coachRibbon = new LinearLayout(activity);
+        coachRibbon.setGravity(Gravity.CENTER_VERTICAL);
+        coachRibbon.setPadding(24, 0, 24, 0);
+        GradientDrawable ribbon = new GradientDrawable();
+        ribbon.setColor(0xF50A1533);
+        ribbon.setStroke(2, 0x6639E0FF);
+        ribbon.setCornerRadius(18);
+        coachRibbon.setBackground(ribbon);
+        coachRibbon.setVisibility(GONE);
+        coachRibbon.setOnClickListener(v -> dismissCoach.run());
+        coachRibbon.addView(coachLabel("COACH", 16, 0xFF39E0FF));
+        coachText = coachLabel("", 23, 0xFFEAF0FF);
+        coachText.setPadding(24, 0, 24, 0);
+        coachText.setMaxLines(3);
+        coachText.setEllipsize(TextUtils.TruncateAt.END);
+        coachRibbon.addView(coachText, new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
+        coachRibbon.addView(coachLabel("DISMISS  ×", 16, 0xFFB8C9F5));
+        addView(coachRibbon);
         setupSession();
+    }
+
+    private TextView coachLabel(String text, int size, int color) {
+        TextView label = new TextView(getContext());
+        label.setText(text);
+        label.setTextColor(color);
+        label.setTextSize(TypedValue.COMPLEX_UNIT_PX, size);
+        return label;
+    }
+
+    void setCoachLine(String line) {
+        coachText.setText(line);
+        coachRibbon.setVisibility(line.isEmpty() ? GONE : VISIBLE);
     }
 
     // Observe the gesture without consuming or replaying it. Peloton can
@@ -117,6 +154,11 @@ final class WatchPanel extends FrameLayout {
             case MotionEvent.ACTION_DOWN:
                 trackingTap = !repairing && x >= browser.getLeft() && x < browser.getRight()
                     && y >= browser.getTop() && y < browser.getBottom();
+                if (coachRibbon.getVisibility() == VISIBLE &&
+                        x >= coachRibbon.getLeft() && x < coachRibbon.getRight() &&
+                        y >= coachRibbon.getTop() && y < coachRibbon.getBottom()) {
+                    trackingTap = false;
+                }
                 if (trackingTap) {
                     tapX = x;
                     tapY = y;
@@ -245,6 +287,11 @@ final class WatchPanel extends FrameLayout {
         int exitLeft = right - Math.round(w * EXIT_WIDTH / 1920f);
         position(toolbar, left, top, exitLeft, top + toolbarHeight);
         position(exit, exitLeft, exitTop, right, exitTop + exitHeight);
+        // Match the Original HUD's Coach band just above the workout controls.
+        int ribbonMargin = Math.round(w * 34f / 1920);
+        int ribbonTop = Math.round(h * 868f / 1080);
+        int ribbonBottom = Math.round(h * 948f / 1080);
+        position(coachRibbon, ribbonMargin, ribbonTop, w - ribbonMargin, ribbonBottom);
         super.onMeasure(widthSpec, heightSpec);
     }
 
@@ -361,6 +408,7 @@ final class WatchPanel extends FrameLayout {
     void hidePanel() {
         if (getVisibility() != VISIBLE) return;
         setVisibility(GONE);
+        setCoachLine("");
         trackingTap = false;
         recentTap = false;
         pageLoading = false;

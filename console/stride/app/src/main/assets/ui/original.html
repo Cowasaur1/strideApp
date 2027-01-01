@@ -485,6 +485,8 @@ button.pulse{animation:pulse .9s ease-out 2}
 /* Tappable only while it is up, so it can never swallow a press aimed at the
    HUD underneath it. */
 .coach.show{opacity:1;transform:translateY(0);pointer-events:auto}
+/* Watch draws the active message in its own ribbon above the video. */
+.watching #coach{display:none}
 .coach.down{background:rgba(22,37,90,.96)}
 .coach .who{
   position:absolute;left:26px;top:31px;
@@ -1366,6 +1368,7 @@ if (!STRIDE_RES.hi) {
 let watchView = 'SHOW TRACK';
 window.watchShown = function(visible) {
   document.body.classList.toggle('watching', visible);
+  if (visible) syncWatchCoach();
   updateWatchLabel();
   closeFan();
 };
@@ -1511,8 +1514,7 @@ function showScreen(mode){
      y=588, where nothing had made room for it. The other four interfaces
      already dropped it on the way out of the live screen; this one did not. */
   if (target !== 'screenHud'){
-    clearTimeout(coachTimer);
-    $('coach').classList.remove('show');
+    clearCoach();
   }
   /* The cool-down *is* this overlay, so entering that phase raises it however
      it was entered — not only from the button that usually does. Leaving both
@@ -2165,13 +2167,23 @@ function drawPath(s, along){
    relied on to make a sound. */
 let coachTimer = null;
 
+function syncWatchCoach(){
+  if (!document.body.classList.contains('watching') || typeof Stride.watchCoach !== 'function') return;
+  Stride.watchCoach($('coach').classList.contains('show') ? $('coachText').textContent : '');
+}
+
+function clearCoach(){
+  clearTimeout(coachTimer);
+  $('coach').classList.remove('show');
+  syncWatchCoach();
+}
+
 /* Dismiss. The whole ribbon is the target, not just the glyph — one tap to be
    rid of it, from anywhere on it, because sometimes you just want to get on
    with the walk. It silences the audio as well as clearing the text; hiding the
    words while the speaker keeps talking would be the worst of both. */
 function dismissCoach(){
-  clearTimeout(coachTimer);
-  $('coach').classList.remove('show');
+  clearCoach();
   Stride.hushCoach();
 }
 tap($('coach'), dismissCoach);
@@ -2187,12 +2199,13 @@ window.coach = function(c){
   if (SCREENS[shownMode] !== 'screenHud') return;
   $('coachText').textContent = line;
   $('coach').classList.add('show');
+  syncWatchCoach();
   clearTimeout(coachTimer);
   // Held long enough to read twice — reading at a run takes longer than
   // reading at a desk, and with headphones in this text *is* the message.
   // Scales with the sentence so a long line never gets cut short.
   const hold = Math.min(18000, Math.max(9000, 5000 + line.length * 90));
-  coachTimer = setTimeout(() => $('coach').classList.remove('show'), hold);
+  coachTimer = setTimeout(clearCoach, hold);
 };
 
 /* --- render -------------------------------------------------------------- */

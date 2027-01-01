@@ -32,8 +32,8 @@ android {
         // Bumped per release, because the About screen is the only place
         // anyone can see which build is on a console, and "0.1-spike · build 1"
         // was still being shown four months and one published repo later.
-        versionCode = 9
-        versionName = "0.8.2-manual.3-paused-sleep"
+        versionCode = 10
+        versionName = "0.8.2-manual.4-coach-intervals"
 
         buildConfigField("String", "MQTT_BROKER", secret("mqtt.broker", ""))
         buildConfigField("String", "MQTT_USER", secret("mqtt.user"))

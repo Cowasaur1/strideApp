@@ -477,14 +477,16 @@
   function spdUnitTxt() { return imp() ? 'mph' : 'km/h'; }
 
   var KIND = {
-    /* ±15 s under five minutes, where a rep length lives; ±1 min above,
-       where a warm-up lives. At exactly 5:00 the step that applies is the
-       one on the side you are heading to, so 5:00 goes down to 4:45. */
+    /* Five-second steps below 5:00 and one-minute steps above it.
+       From 5:00, minus goes to 4:55 and plus goes to 6:00. */
     sec: {
       fmt: function (v) { return clock(v); },
       bump: function (v, d) {
-        var step = d > 0 ? (v >= 300 ? 60 : 15) : (v > 300 ? 60 : 15);
-        return bounded(v, v + d * step, d, 10, 3 * 3600);
+        var step = (v > 300 || (v === 300 && d > 0)) ? 60 : 5;
+        var next = v + d * step;
+        // Land on the boundary even for older sessions saved between steps.
+        if ((v < 300 && next > 300) || (v > 300 && next < 300)) next = 300;
+        return bounded(v, next, d, 10, 3 * 3600);
       }
     },
     grade: {

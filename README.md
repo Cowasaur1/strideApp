@@ -1,6 +1,6 @@
 # STRIDE + iFit Session Switcher
 
-Keep iFit on your NordicTrack Commercial 2950 and choose STRIDE on the console. This fork pairs **STRIDE 0.8.2-manual.3-paused-sleep** with **Session Switcher 1.21-recovery-test**. The switcher uses local ADB after setup. STRIDE runs the workout and the built-in Watch browser.
+Keep iFit on your NordicTrack Commercial 2950 and choose STRIDE on the console. This fork pairs **STRIDE 0.8.2-manual.4-coach-intervals** with **Session Switcher 1.21-recovery-test**. The switcher uses local ADB after setup. STRIDE runs the workout and the built-in Watch browser.
 
 [Build and install](docs/SWITCHER.md) · [Safety](SAFETY.md) · [What's new](docs/RELEASE_NOTES.md) · [Screen gallery](docs/GALLERY.md)
 
@@ -8,6 +8,8 @@ Keep iFit on your NordicTrack Commercial 2950 and choose STRIDE on the console. 
 
 ## What's new
 
+- **Sessions.** Adjust durations in five-second steps below five minutes. To set a 30-second work interval, tap **+** once from 25 seconds or **−** twice from 40 seconds.
+- **Coach in Watch.** Coach messages appear at the bottom of the screen, just above the workout controls, while you watch Peloton or YouTube. Tap the message to dismiss it.
 - **Start and Stop.** Tap START or use a numbered speed key on a ready manual workout. When the controller reports a valid running speed, STRIDE starts at that pace. Physical Stop pauses the workout. Physical Start can resume it at the controller's reported pace. **End Workout** from Pause goes straight to the summary.
 - **Warm-up.** Tap **Skip Warm-up** or go above the configured warm-up speed. Time, distance, calories and other totals carry into the workout by default. You can change this in Settings.
 - **History.** Tap **History** on the profile screen. Select a person to see their saved workouts, totals and average speeds. The console keeps up to 750 qualifying workouts across all profiles. Guest workouts are excluded.

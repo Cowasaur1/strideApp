@@ -6,7 +6,7 @@ Read [Safety](../SAFETY.md) before installing. A numbered speed key can move the
 
 ## Install the pair
 
-1. [Build and sign both apps](#build-from-source) for **STRIDE 0.8.2-manual.3-paused-sleep** and **Session Switcher 1.21-recovery-test**. For signed downloads, compare the files with the release checksums. On Windows use `Get-FileHash -Algorithm SHA256 *.apk` in the download directory.
+1. [Build and sign both apps](#build-from-source) for **STRIDE 0.8.2-manual.4-coach-intervals** and **Session Switcher 1.21-recovery-test**. For signed downloads, compare the files with the release checksums. On Windows use `Get-FileHash -Algorithm SHA256 *.apk` in the download directory.
 2. Install [Android SDK Platform Tools](https://developer.android.com/tools/releases/platform-tools) on your computer. Use a trusted, isolated network. The console needs Android debugging enabled and authorized ADB over TCP, including loopback at port 5555. The switcher cannot enable it for you. Use the console’s own Developer options if available. Never expose the debugging port to the internet.
 3. With iFit open and the treadmill idle, substitute the console’s address for `CONSOLE_IP`. Approve the computer on the console for installation only. Verify that `adb devices` lists the intended console as `device`. The commands below target only that address.
 
@@ -55,6 +55,8 @@ STRIDE saves completed workouts for named profiles locally. A workout must last 
 ## Watch
 
 On the 1920 × 1080 **Original** layout, select a workout and tap **Watch** on the ready or active screen. STRIDE opens the official Peloton site inside its own GeckoView 144 browser. Use the **YouTube** button to switch sites. The workout controls stay around the player. **Exit Video** closes the viewer and returns to the workout.
+
+Coach messages appear at the bottom of the screen, just above the workout controls, even when the video is full screen. Tap **Dismiss** on the message to clear it while the video continues.
 
 A blue ring and **Tap received** acknowledge a touch inside the browser. **Loading…** and a percentage indicate a page load. A site can handle a tap without starting a new page load.
 

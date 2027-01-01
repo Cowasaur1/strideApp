@@ -1,4 +1,11 @@
-# STRIDE 0.8.2-manual.3-paused-sleep and Session Switcher 1.21-recovery-test
+# STRIDE 0.8.2-manual.4-coach-intervals and Session Switcher 1.21-recovery-test
+
+## Sessions and Coach
+
+- The Sessions editor adjusts work, recovery, warm-up, cool-down and progression times in five-second steps below five minutes. At 5:00, tap **−** for 4:55 or **+** for 6:00.
+- In the Original layout, Watch shows one Coach message in its usual spot above the workout controls, including during full-screen video. Tap the message to dismiss it or let it fade automatically.
+
+## Console features
 
 This source update matches the STRIDE version tested on a NordicTrack Commercial 2950 with Android 7.1.2, a 1920 × 1080 display and controller firmware 83.194. It keeps iFit available and adds a built-in Watch browser in the Original layout.
 

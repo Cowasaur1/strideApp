@@ -1388,6 +1388,13 @@ class MainActivity : Activity() {
             coach.hush()
         }
 
+        /** Mirror the local HUD's current line above the native Watch browser. */
+        @JavascriptInterface fun watchCoach(line: String) {
+            runOnUiThread {
+                watchPanel?.takeIf { it.visibility == View.VISIBLE }?.setCoachLine(line)
+            }
+        }
+
         /**
          * Switch to another interface.
          *
@@ -4082,7 +4089,9 @@ class MainActivity : Activity() {
             return
         }
         try {
-            val panel = watchPanel ?: WatchPanel(this, ::closeWatch).also {
+            val panel = watchPanel ?: WatchPanel(this, ::closeWatch) {
+                web.evaluateJavascript("dismissCoach()", null)
+            }.also {
                 content.addView(it)
                 watchPanel = it
             }
